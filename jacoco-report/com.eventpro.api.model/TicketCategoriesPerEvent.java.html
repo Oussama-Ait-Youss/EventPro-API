@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TicketCategoriesPerEvent.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.model</a> &gt; <span class="el_source">TicketCategoriesPerEvent.java</span></div><h1>TicketCategoriesPerEvent.java</h1><pre class="source lang-java linenums">package com.eventpro.api.model;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(
+        name = &quot;ticket_categories_per_event&quot;,
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = &quot;uk_event_ticket_category&quot;,
+                        columnNames = {
+                                &quot;event_id&quot;,
+                                &quot;ticket_category_id&quot;
+                        }
+                )
+        }
+)
+@Getter
+@Setter
+@NoArgsConstructor
+public class TicketCategoriesPerEvent {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;event_id&quot;, nullable = false)
+    private Event event;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;ticket_category_id&quot;, nullable = false)
+    private TicketCategory ticketCategory;
+
+    @Column(name = &quot;description&quot;, columnDefinition = &quot;TEXT&quot;)
+    private String description;
+
+    @Column(name = &quot;unit_price&quot;, nullable = false, precision = 12, scale = 2)
+    private BigDecimal unitPrice;
+
+    @Column(name = &quot;total_quantity&quot;, nullable = false)
+    private Integer totalQuantity;
+
+    @Column(name = &quot;reserved_quantity&quot;, nullable = false)
+    private Integer reservedQuantity = 0;
+
+    @Column(name = &quot;sold_quantity&quot;, nullable = false)
+    private Integer soldQuantity = 0;
+
+    @Column(name = &quot;max_quota_per_client&quot;, nullable = false)
+    private Integer maxQuotaPerClient;
+
+    @OneToMany(
+            mappedBy = &quot;ticketCategoryPerEvent&quot;,
+            fetch = FetchType.LAZY
+    )
+    private List&lt;ReservationLine&gt; reservationLines = new ArrayList&lt;&gt;();
+
+    @OneToMany(
+            mappedBy = &quot;ticketCategoryPerEvent&quot;,
+            fetch = FetchType.LAZY
+    )
+    private List&lt;Ticket&gt; tickets = new ArrayList&lt;&gt;();
+
+    public int getAvailableQuantity() {
+<span class="fc" id="L73">        return totalQuantity - reservedQuantity - soldQuantity;</span>
+    }
+
+    public boolean hasAvailableStock(int quantity) {
+<span class="pc bpc" id="L77" title="1 of 4 branches missed.">        return quantity &gt; 0 &amp;&amp; getAvailableQuantity() &gt;= quantity;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

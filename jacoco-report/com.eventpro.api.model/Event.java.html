@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Event.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.model</a> &gt; <span class="el_source">Event.java</span></div><h1>Event.java</h1><pre class="source lang-java linenums">package com.eventpro.api.model;
+
+import com.eventpro.api.model.enums.EventStatus;
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = &quot;events&quot;)
+@Getter
+@Setter
+@NoArgsConstructor
+public class Event {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 150)
+    private String title;
+
+    @Column(columnDefinition = &quot;TEXT&quot;)
+    private String description;
+
+    @Column(nullable = false, length = 255)
+    private String location;
+
+    @Column(name = &quot;start_date&quot;, nullable = false)
+    private LocalDateTime startDate;
+
+    @Column(name = &quot;end_date&quot;, nullable = false)
+    private LocalDateTime endDate;
+
+    @Column(name = &quot;sales_opening_date&quot;, nullable = false)
+    private LocalDateTime salesOpeningDate;
+
+    @Column(name = &quot;sales_closing_date&quot;, nullable = false)
+    private LocalDateTime salesClosingDate;
+
+    @Column(nullable = false)
+    private Integer capacity;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private EventStatus status;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;organizer_id&quot;, nullable = false)
+    private Organizer organizer;
+
+    @OneToMany(
+            mappedBy = &quot;event&quot;,
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List&lt;TicketCategoriesPerEvent&gt; ticketCategories = new ArrayList&lt;&gt;();
+
+    @OneToOne(mappedBy = &quot;event&quot;, fetch = FetchType.LAZY)
+    private Promotion promotion;
+
+    public void addTicketCategory(TicketCategoriesPerEvent category) {
+<span class="fc" id="L67">        ticketCategories.add(category);</span>
+<span class="fc" id="L68">        category.setEvent(this);</span>
+<span class="fc" id="L69">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

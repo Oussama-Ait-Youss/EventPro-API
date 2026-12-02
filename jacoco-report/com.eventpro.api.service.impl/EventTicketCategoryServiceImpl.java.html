@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EventTicketCategoryServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.service.impl</a> &gt; <span class="el_source">EventTicketCategoryServiceImpl.java</span></div><h1>EventTicketCategoryServiceImpl.java</h1><pre class="source lang-java linenums">package com.eventpro.api.service.impl;
+
+import com.eventpro.api.dto.event.EventTicketCategoryAssignRequest;
+import com.eventpro.api.dto.event.EventTicketCategoryResponse;
+
+import com.eventpro.api.model.Event;
+import com.eventpro.api.model.TicketCategory;
+import com.eventpro.api.model.TicketCategoriesPerEvent;
+
+import com.eventpro.api.repository.EventRepository;
+import com.eventpro.api.repository.TicketCategoryRepository;
+import com.eventpro.api.repository.TicketCategoriesPerEventRepository;
+
+import com.eventpro.api.service.EventTicketCategoryService;
+
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+@RequiredArgsConstructor
+public class EventTicketCategoryServiceImpl
+        implements EventTicketCategoryService {
+
+    private final EventRepository eventRepository;
+
+    private final TicketCategoryRepository ticketCategoryRepository;
+
+    private final TicketCategoriesPerEventRepository eventCategoryRepository;
+
+    @Override
+    @Transactional
+    public EventTicketCategoryResponse assignCategory(
+            Long eventId,
+            EventTicketCategoryAssignRequest request
+    ) {
+
+        // 1. Find event
+<span class="fc" id="L42">        Event event = eventRepository.findById(eventId)</span>
+<span class="pc" id="L43">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Event not found&quot;
+                ));
+
+        // 2. Find global ticket category
+<span class="fc" id="L49">        TicketCategory category = ticketCategoryRepository</span>
+<span class="fc" id="L50">                .findById(request.getTicketCategoryId())</span>
+<span class="pc" id="L51">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Ticket category not found&quot;
+                ));
+
+        // 3. Check duplicate assignment
+<span class="fc" id="L57">        boolean alreadyAssigned =</span>
+                eventCategoryRepository
+<span class="fc" id="L59">                        .existsByEvent_IdAndTicketCategory_Id(</span>
+                                eventId,
+<span class="fc" id="L61">                                category.getId()</span>
+                        );
+
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        if (alreadyAssigned) {</span>
+<span class="fc" id="L65">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;This category is already assigned to the event&quot;
+            );
+        }
+
+        // 4. Validate event capacity
+<span class="fc" id="L72">        int assignedQuantity = event.getTicketCategories()</span>
+<span class="fc" id="L73">                .stream()</span>
+<span class="fc" id="L74">                .mapToInt(TicketCategoriesPerEvent::getTotalQuantity)</span>
+<span class="fc" id="L75">                .sum();</span>
+
+<span class="fc" id="L77">        int requestedQuantity = request.getQuantity();</span>
+
+<span class="fc" id="L79">        if ((long) assignedQuantity + requestedQuantity</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">                &gt; event.getCapacity()) {</span>
+
+<span class="fc" id="L82">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Ticket category quantities exceed event capacity&quot;
+            );
+        }
+
+        // 5. Create event-specific category
+<span class="fc" id="L89">        TicketCategoriesPerEvent eventCategory =</span>
+                new TicketCategoriesPerEvent();
+
+<span class="fc" id="L92">        eventCategory.setTicketCategory(category);</span>
+
+<span class="fc" id="L94">        eventCategory.setDescription(</span>
+<span class="fc" id="L95">                request.getDescription()</span>
+        );
+
+<span class="fc" id="L98">        eventCategory.setUnitPrice(</span>
+<span class="fc" id="L99">                request.getPrice()</span>
+        );
+
+<span class="fc" id="L102">        eventCategory.setTotalQuantity(</span>
+<span class="fc" id="L103">                request.getQuantity()</span>
+        );
+
+<span class="fc" id="L106">        eventCategory.setReservedQuantity(0);</span>
+<span class="fc" id="L107">        eventCategory.setSoldQuantity(0);</span>
+
+<span class="fc" id="L109">        eventCategory.setMaxQuotaPerClient(</span>
+<span class="fc" id="L110">                request.getMaxQuotaPerClient()</span>
+        );
+
+        // 6. Synchronize relationship
+<span class="fc" id="L114">        event.addTicketCategory(eventCategory);</span>
+
+        // 7. Save association
+<span class="fc" id="L117">        TicketCategoriesPerEvent savedCategory =</span>
+<span class="fc" id="L118">                eventCategoryRepository.save(eventCategory);</span>
+
+        // 8. Build response
+<span class="fc" id="L121">        EventTicketCategoryResponse response =</span>
+                new EventTicketCategoryResponse();
+
+<span class="fc" id="L124">        response.setId(savedCategory.getId());</span>
+
+<span class="fc" id="L126">        response.setTicketCategoryId(</span>
+<span class="fc" id="L127">                category.getId()</span>
+        );
+
+<span class="fc" id="L130">        response.setName(</span>
+<span class="fc" id="L131">                category.getName()</span>
+        );
+
+<span class="fc" id="L134">        response.setDescription(</span>
+<span class="fc" id="L135">                savedCategory.getDescription()</span>
+        );
+
+<span class="fc" id="L138">        response.setPrice(</span>
+<span class="fc" id="L139">                savedCategory.getUnitPrice()</span>
+        );
+
+<span class="fc" id="L142">        response.setQuantity(</span>
+<span class="fc" id="L143">                savedCategory.getTotalQuantity()</span>
+        );
+
+<span class="fc" id="L146">        response.setReservedQuantity(</span>
+<span class="fc" id="L147">                savedCategory.getReservedQuantity()</span>
+        );
+
+<span class="fc" id="L150">        response.setSoldQuantity(</span>
+<span class="fc" id="L151">                savedCategory.getSoldQuantity()</span>
+        );
+
+<span class="fc" id="L154">        response.setMaxQuotaPerClient(</span>
+<span class="fc" id="L155">                savedCategory.getMaxQuotaPerClient()</span>
+        );
+
+<span class="fc" id="L158">        return response;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

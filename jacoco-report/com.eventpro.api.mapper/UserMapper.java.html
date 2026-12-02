@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserMapper.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.mapper</a> &gt; <span class="el_source">UserMapper.java</span></div><h1>UserMapper.java</h1><pre class="source lang-java linenums">package com.eventpro.api.mapper;
+
+import com.eventpro.api.dto.user.*;
+import com.eventpro.api.model.*;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
+
+@Mapper(componentModel = &quot;spring&quot;)
+public interface UserMapper {
+
+    // =========================================
+    // REQUEST -&gt; ENTITY
+    // =========================================
+
+    @Mapping(target = &quot;id&quot;, ignore = true)
+    @Mapping(target = &quot;active&quot;, constant = &quot;true&quot;)
+    @Mapping(target = &quot;role&quot;, source = &quot;userType&quot;)
+    @Mapping(target = &quot;reservationList&quot;, ignore = true)
+    Client toClient(UserRegistrationRequest request);
+
+    @Mapping(target = &quot;id&quot;, ignore = true)
+    @Mapping(target = &quot;active&quot;, constant = &quot;true&quot;)
+    @Mapping(target = &quot;role&quot;, source = &quot;userType&quot;)
+    @Mapping(target = &quot;eventList&quot;, ignore = true)
+    Organizer toOrganizer(UserRegistrationRequest request);
+
+    @Mapping(target = &quot;id&quot;, ignore = true)
+    @Mapping(target = &quot;active&quot;, constant = &quot;true&quot;)
+    @Mapping(target = &quot;role&quot;, source = &quot;userType&quot;)
+    Admin toAdmin(UserRegistrationRequest request);
+
+    @Mapping(target = &quot;id&quot;, ignore = true)
+    @Mapping(target = &quot;active&quot;, constant = &quot;true&quot;)
+    @Mapping(target = &quot;role&quot;, source = &quot;userType&quot;)
+
+    AgentConrol toAgentControl(UserRegistrationRequest request);
+
+
+    // =========================================
+    // UPDATE EXISTING USER
+    // =========================================
+
+    @Mapping(target = &quot;id&quot;, ignore = true)
+    @Mapping(target = &quot;active&quot;, ignore = true)
+    @Mapping(target = &quot;role&quot;, source = &quot;userType&quot;)
+    void updateUser(
+            UserRegistrationRequest request,
+            @MappingTarget User user
+    );
+
+
+    // =========================================
+    // ENTITY -&gt; ROLE-SPECIFIC RESPONSE
+    // =========================================
+
+    @Mapping(target = &quot;userType&quot;, source = &quot;role&quot;)
+    AdminResponse toAdminResponse(Admin user);
+
+    @Mapping(target = &quot;userType&quot;, source = &quot;role&quot;)
+    OrganizerResponse toOrganizerResponse(Organizer user);
+
+    @Mapping(target = &quot;userType&quot;, source = &quot;role&quot;)
+    ClientResponse toClientResponse(Client user);
+
+    @Mapping(target = &quot;userType&quot;, source = &quot;role&quot;)
+    ControlAgentResponse toControlAgentResponse(AgentConrol user);
+
+
+    // =========================================
+    // SELECT RESPONSE BASED ON USER SUBTYPE
+    // =========================================
+
+    default UserResponse toResponse(User user) {
+
+<span class="nc bnc" id="L76" title="All 2 branches missed.">        if (user == null) {</span>
+<span class="nc" id="L77">            return null;</span>
+        }
+
+<span class="nc bnc" id="L80" title="All 2 branches missed.">        if (user instanceof Admin admin) {</span>
+<span class="nc" id="L81">            return toAdminResponse(admin);</span>
+        }
+
+<span class="nc bnc" id="L84" title="All 2 branches missed.">        if (user instanceof Organizer organizer) {</span>
+<span class="nc" id="L85">            return toOrganizerResponse(organizer);</span>
+        }
+
+<span class="nc bnc" id="L88" title="All 2 branches missed.">        if (user instanceof Client client) {</span>
+<span class="nc" id="L89">            return toClientResponse(client);</span>
+        }
+
+<span class="nc bnc" id="L92" title="All 2 branches missed.">        if (user instanceof AgentConrol agent) {</span>
+<span class="nc" id="L93">            return toControlAgentResponse(agent);</span>
+        }
+
+<span class="nc" id="L96">        throw new IllegalArgumentException(</span>
+<span class="nc" id="L97">                &quot;Unsupported user type: &quot; + user.getClass().getName()</span>
+        );
+    }
+
+
+    // =========================================
+    // SELECT ENTITY BASED ON REQUESTED ROLE
+    // =========================================
+
+    default User toNewUser(UserRegistrationRequest request) {
+
+<span class="nc bnc" id="L108" title="All 4 branches missed.">        if (request == null || request.getUserType() == null) {</span>
+<span class="nc" id="L109">            throw new IllegalArgumentException(&quot;User type is required&quot;);</span>
+        }
+
+<span class="nc bnc" id="L112" title="All 4 branches missed.">        return switch (request.getUserType()) {</span>
+<span class="nc" id="L113">            case ADMIN -&gt; toAdmin(request);</span>
+<span class="nc" id="L114">            case CLIENT -&gt; toClient(request);</span>
+<span class="nc" id="L115">            case ORGANIZER -&gt; toOrganizer(request);</span>
+<span class="nc" id="L116">            case CONTROL_AGENT -&gt; toAgentControl(request);</span>
+        };
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

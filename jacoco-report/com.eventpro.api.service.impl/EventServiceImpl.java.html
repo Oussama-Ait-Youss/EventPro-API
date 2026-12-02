@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EventServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.service.impl</a> &gt; <span class="el_source">EventServiceImpl.java</span></div><h1>EventServiceImpl.java</h1><pre class="source lang-java linenums">package com.eventpro.api.service.impl;
+
+import com.eventpro.api.aop.annotation.Auditable;
+
+import com.eventpro.api.dto.event.EventCreateRequest;
+import com.eventpro.api.dto.event.EventResponse;
+import com.eventpro.api.dto.event.EventUpdateRequest;
+
+import com.eventpro.api.exception.EventNotFoundException;
+
+import com.eventpro.api.model.Event;
+import com.eventpro.api.model.Organizer;
+
+import com.eventpro.api.mapper.EventMapper;
+
+import com.eventpro.api.repository.EventRepository;
+import com.eventpro.api.repository.OrganizerRepository;
+
+import com.eventpro.api.service.EventService;
+
+import jakarta.transaction.Transactional;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+public class EventServiceImpl implements EventService {
+
+    private final EventRepository eventRepository;
+    private final OrganizerRepository organizerRepository;
+    private final EventMapper eventMapper;
+
+    public EventServiceImpl(
+            EventRepository eventRepository,
+            OrganizerRepository organizerRepository,
+            EventMapper eventMapper
+<span class="fc" id="L41">    ) {</span>
+<span class="fc" id="L42">        this.eventRepository = eventRepository;</span>
+<span class="fc" id="L43">        this.organizerRepository = organizerRepository;</span>
+<span class="fc" id="L44">        this.eventMapper = eventMapper;</span>
+<span class="fc" id="L45">    }</span>
+
+    // =====================================================
+    // CREATE EVENT
+    // =====================================================
+
+    @Auditable(action = &quot;CREATE&quot;, resource = &quot;EVENT&quot;)
+    @Override
+    @Transactional
+    public EventResponse createEvent(
+            Long organizerId,
+            EventCreateRequest request
+    ) {
+
+        // 1. Validate event dates
+<span class="fc" id="L60">        validateDates(request);</span>
+
+        // 2. Find organizer
+<span class="fc" id="L63">        Organizer organizer = organizerRepository</span>
+<span class="fc" id="L64">                .findById(organizerId)</span>
+<span class="pc" id="L65">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Organizer not found&quot;
+                ));
+
+        // 3. Convert DTO to Event entity
+<span class="fc" id="L71">        Event event = eventMapper.toEntity(request);</span>
+
+        // 4. Assign organizer
+<span class="fc" id="L74">        event.setOrganizer(organizer);</span>
+
+        // 5. Assign status
+<span class="fc" id="L77">        event.setStatus(request.getStatus());</span>
+
+        // 6. Save event
+<span class="fc" id="L80">        Event savedEvent = eventRepository.save(event);</span>
+
+        // 7. Return response
+<span class="fc" id="L83">        return eventMapper.toResponse(savedEvent);</span>
+    }
+
+    // =====================================================
+    // VALIDATE EVENT CREATION DATES
+    // =====================================================
+
+    private void validateDates(EventCreateRequest request) {
+
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        if (!request.getEndDate().isAfter(request.getStartDate())) {</span>
+<span class="fc" id="L93">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Event end date must be after start date&quot;
+            );
+        }
+
+<span class="fc" id="L99">        if (!request.getSalesEndDate()</span>
+<span class="pc bpc" id="L100" title="1 of 2 branches missed.">                .isAfter(request.getSalesStartDate())) {</span>
+
+<span class="nc" id="L102">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Sales end date must be after sales start date&quot;
+            );
+        }
+
+<span class="fc" id="L108">        if (request.getSalesStartDate()</span>
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">                .isBefore(LocalDateTime.now())) {</span>
+
+<span class="nc" id="L111">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Sales start date cannot be in the past&quot;
+            );
+        }
+
+<span class="fc" id="L117">        if (request.getSalesEndDate()</span>
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">                .isAfter(request.getStartDate())) {</span>
+
+<span class="nc" id="L120">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Ticket sales must end before the event starts&quot;
+            );
+        }
+<span class="fc" id="L125">    }</span>
+
+    // =====================================================
+    // GET ALL EVENTS
+    // =====================================================
+
+    @Override
+    @Transactional
+    public List&lt;EventResponse&gt; getAllEvents() {
+
+<span class="fc" id="L135">        return eventRepository.findAll()</span>
+<span class="fc" id="L136">                .stream()</span>
+<span class="fc" id="L137">                .map(eventMapper::toResponse)</span>
+<span class="fc" id="L138">                .toList();</span>
+    }
+
+    // =====================================================
+    // UPDATE EVENT
+    // =====================================================
+
+    @Auditable(action = &quot;UPDATE&quot;, resource = &quot;EVENT&quot;)
+    @Override
+    @Transactional
+    public EventResponse updateEvent(
+            Long organizerId,
+            Long eventId,
+            EventUpdateRequest request
+    ) {
+
+        // 1. Find event
+<span class="fc" id="L155">        Event event = eventRepository.findById(eventId)</span>
+<span class="fc" id="L156">                .orElseThrow(() -&gt;</span>
+<span class="fc" id="L157">                        new EventNotFoundException(&quot;Event not found&quot;)</span>
+                );
+
+        // 2. Check ownership
+<span class="fc bfc" id="L161" title="All 2 branches covered.">        if (!event.getOrganizer().getId().equals(organizerId)) {</span>
+
+<span class="fc" id="L163">            throw new ResponseStatusException(</span>
+                    HttpStatus.FORBIDDEN,
+                    &quot;This event does not belong to the organizer&quot;
+            );
+        }
+
+        // 3. Validate event dates
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">        if (!request.getEndDate().isAfter(request.getStartDate())) {</span>
+
+<span class="nc" id="L172">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Event end date must be after start date&quot;
+            );
+        }
+
+<span class="fc" id="L178">        if (!request.getSalesEndDate()</span>
+<span class="pc bpc" id="L179" title="1 of 2 branches missed.">                .isAfter(request.getSalesStartDate())) {</span>
+
+<span class="nc" id="L181">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Sales end date must be after sales start date&quot;
+            );
+        }
+
+<span class="fc" id="L187">        if (request.getSalesEndDate()</span>
+<span class="pc bpc" id="L188" title="1 of 2 branches missed.">                .isAfter(request.getStartDate())) {</span>
+
+<span class="nc" id="L190">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Ticket sales must close before the event starts&quot;
+            );
+        }
+
+        // 4. Preserve category capacity constraints
+<span class="fc" id="L197">        int totalCategoryQuantity = event.getTicketCategories()</span>
+<span class="fc" id="L198">                .stream()</span>
+<span class="fc" id="L199">                .mapToInt(category -&gt; category.getTotalQuantity())</span>
+<span class="fc" id="L200">                .sum();</span>
+
+<span class="fc bfc" id="L202" title="All 2 branches covered.">        if (request.getCapacity() &lt; totalCategoryQuantity) {</span>
+
+<span class="fc" id="L204">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Event capacity cannot be smaller than total ticket category quantities&quot;
+            );
+        }
+
+        // 5. Update existing entity
+<span class="fc" id="L211">        eventMapper.updateEntityFromDto(request, event);</span>
+
+        // 6. Save
+<span class="fc" id="L214">        Event updatedEvent = eventRepository.save(event);</span>
+
+        // 7. Return response
+<span class="fc" id="L217">        return eventMapper.toResponse(updatedEvent);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

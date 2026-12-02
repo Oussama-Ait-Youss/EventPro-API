@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TicketCategoryServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.service.impl</a> &gt; <span class="el_source">TicketCategoryServiceImpl.java</span></div><h1>TicketCategoryServiceImpl.java</h1><pre class="source lang-java linenums">package com.eventpro.api.service.impl;
+
+import com.eventpro.api.dto.ticketCategory.TicketCategoryCreateRequest;
+import com.eventpro.api.dto.ticketCategory.TicketCategoryResponse;
+import com.eventpro.api.model.TicketCategory;
+import com.eventpro.api.repository.TicketCategoryRepository;
+import com.eventpro.api.service.TicketCategoryService;
+
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+@RequiredArgsConstructor
+public class TicketCategoryServiceImpl
+        implements TicketCategoryService {
+
+    private final TicketCategoryRepository ticketCategoryRepository;
+
+    @Override
+    @Transactional
+    public TicketCategoryResponse createCategory(
+            TicketCategoryCreateRequest request
+    ) {
+
+        // 1. Normalize category name
+<span class="fc" id="L30">        String name = request.getName().trim();</span>
+
+        // 2. Check if category already exists
+<span class="fc" id="L33">        if (ticketCategoryRepository</span>
+<span class="fc" id="L34">                .findByNameIgnoreCase(name)</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">                .isPresent()) {</span>
+
+<span class="fc" id="L37">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;Ticket category already exists&quot;
+            );
+        }
+
+        // 3. Create category
+<span class="fc" id="L44">        TicketCategory category = new TicketCategory();</span>
+
+<span class="fc" id="L46">        category.setName(name);</span>
+
+        // 4. Save
+<span class="fc" id="L49">        TicketCategory savedCategory =</span>
+<span class="fc" id="L50">                ticketCategoryRepository.save(category);</span>
+
+        // 5. Build response
+<span class="fc" id="L53">        TicketCategoryResponse response =</span>
+                new TicketCategoryResponse();
+
+<span class="fc" id="L56">        response.setId(savedCategory.getId());</span>
+<span class="fc" id="L57">        response.setName(savedCategory.getName());</span>
+
+<span class="fc" id="L59">        return response;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

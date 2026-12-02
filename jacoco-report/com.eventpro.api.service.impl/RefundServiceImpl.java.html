@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RefundServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.service.impl</a> &gt; <span class="el_source">RefundServiceImpl.java</span></div><h1>RefundServiceImpl.java</h1><pre class="source lang-java linenums">package com.eventpro.api.service.impl;
+
+import com.eventpro.api.dto.refund.RefundRequest;
+import com.eventpro.api.dto.refund.RefundResponse;
+import com.eventpro.api.model.Payment;
+import com.eventpro.api.model.Refund;
+import com.eventpro.api.model.enums.PaymentStatus;
+import com.eventpro.api.model.enums.RefundStatus;
+import com.eventpro.api.repository.PaymentRepository;
+import com.eventpro.api.repository.RefundRepository;
+import com.eventpro.api.service.RefundService;
+
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class RefundServiceImpl implements RefundService {
+
+    private final RefundRepository refundRepository;
+    private final PaymentRepository paymentRepository;
+
+    @Override
+    @Transactional
+    public RefundResponse requestRefund(
+            Long clientId,
+            Long paymentId,
+            RefundRequest request
+    ) {
+<span class="pc bpc" id="L37" title="2 of 4 branches missed.">        if (request == null || request.getAmount() == null</span>
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">                || request.getAmount().compareTo(BigDecimal.ZERO) &lt;= 0) {</span>
+<span class="nc" id="L39">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Refund amount must be greater than zero&quot;
+            );
+        }
+
+<span class="pc bpc" id="L45" title="2 of 4 branches missed.">        if (request.getReason() == null || request.getReason().isBlank()) {</span>
+<span class="nc" id="L46">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Refund reason is required&quot;
+            );
+        }
+
+<span class="fc" id="L52">        Payment payment = paymentRepository.findByIdForUpdate(paymentId)</span>
+<span class="pc" id="L53">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Payment not found&quot;
+                ));
+
+        // Check that the payment belongs to this client.
+<span class="fc" id="L59">        Long reservationClientId =</span>
+<span class="fc" id="L60">                payment.getReservation().getClient().getId();</span>
+
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        if (!reservationClientId.equals(clientId)) {</span>
+<span class="fc" id="L63">            throw new ResponseStatusException(</span>
+                    HttpStatus.FORBIDDEN,
+                    &quot;You cannot request a refund for another client's payment&quot;
+            );
+        }
+
+        // Only successful payments can be refunded.
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">        if (payment.getStatus() != PaymentStatus.SUCCESS) {</span>
+<span class="nc" id="L71">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Only successful payments can be refunded&quot;
+            );
+        }
+
+        // Prevent multiple refund requests for the same payment.
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">        if (!refundRepository.findByPayment_Id(paymentId).isEmpty()) {</span>
+<span class="nc" id="L79">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;A refund request already exists for this payment&quot;
+            );
+        }
+
+        // The requested refund cannot exceed the amount paid.
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        if (request.getAmount().compareTo(payment.getAmount()) &gt; 0) {</span>
+<span class="fc" id="L87">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Refund amount cannot exceed the payment amount&quot;
+            );
+        }
+
+<span class="fc" id="L93">        Refund refund = new Refund();</span>
+<span class="fc" id="L94">        refund.setPayment(payment);</span>
+<span class="fc" id="L95">        refund.setAmount(request.getAmount());</span>
+<span class="fc" id="L96">        refund.setReason(request.getReason().trim());</span>
+<span class="fc" id="L97">        refund.setStatus(RefundStatus.PENDING);</span>
+
+<span class="fc" id="L99">        return toResponse(refundRepository.save(refund));</span>
+    }
+
+    @Override
+    @Transactional
+    public RefundResponse approveRefund(Long refundId) {
+
+<span class="fc" id="L106">        Refund refund = refundRepository.findByIdForUpdate(refundId)</span>
+<span class="pc" id="L107">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Refund not found&quot;
+                ));
+
+<span class="pc bpc" id="L112" title="1 of 2 branches missed.">        if (refund.getStatus() != RefundStatus.PENDING) {</span>
+<span class="nc" id="L113">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Only pending refunds can be approved&quot;
+            );
+        }
+
+<span class="fc" id="L119">        Payment payment = paymentRepository</span>
+<span class="fc" id="L120">                .findByIdForUpdate(refund.getPayment().getId())</span>
+<span class="pc" id="L121">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Payment not found&quot;
+                ));
+
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">        if (payment.getStatus() != PaymentStatus.SUCCESS) {</span>
+<span class="nc" id="L127">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Payment is not eligible for a refund&quot;
+            );
+        }
+
+<span class="fc" id="L133">        refund.setStatus(RefundStatus.APPROVED);</span>
+
+        // Mark the payment as REFUNDED only when the full amount is refunded.
+<span class="fc bfc" id="L136" title="All 2 branches covered.">        if (refund.getAmount().compareTo(payment.getAmount()) == 0) {</span>
+<span class="fc" id="L137">            payment.setStatus(PaymentStatus.REFUNDED);</span>
+<span class="fc" id="L138">            paymentRepository.save(payment);</span>
+        }
+
+<span class="fc" id="L141">        return toResponse(refundRepository.save(refund));</span>
+    }
+
+    @Override
+    @Transactional
+    public RefundResponse rejectRefund(Long refundId) {
+
+<span class="fc" id="L148">        Refund refund = refundRepository.findByIdForUpdate(refundId)</span>
+<span class="pc" id="L149">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Refund not found&quot;
+                ));
+
+<span class="pc bpc" id="L154" title="1 of 2 branches missed.">        if (refund.getStatus() != RefundStatus.PENDING) {</span>
+<span class="nc" id="L155">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Only pending refunds can be rejected&quot;
+            );
+        }
+
+<span class="fc" id="L161">        refund.setStatus(RefundStatus.REJECTED);</span>
+
+<span class="fc" id="L163">        return toResponse(refundRepository.save(refund));</span>
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List&lt;RefundResponse&gt; getPaymentRefunds(Long paymentId) {
+
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">        if (!paymentRepository.existsById(paymentId)) {</span>
+<span class="nc" id="L171">            throw new ResponseStatusException(</span>
+                    HttpStatus.NOT_FOUND,
+                    &quot;Payment not found&quot;
+            );
+        }
+
+<span class="fc" id="L177">        return refundRepository.findByPayment_Id(paymentId)</span>
+<span class="fc" id="L178">                .stream()</span>
+<span class="fc" id="L179">                .map(this::toResponse)</span>
+<span class="fc" id="L180">                .toList();</span>
+    }
+
+    private RefundResponse toResponse(Refund refund) {
+
+<span class="fc" id="L185">        RefundResponse response = new RefundResponse();</span>
+
+<span class="fc" id="L187">        response.setId(refund.getId());</span>
+<span class="fc" id="L188">        response.setPaymentId(refund.getPayment().getId());</span>
+<span class="fc" id="L189">        response.setAmount(refund.getAmount());</span>
+<span class="fc" id="L190">        response.setReason(refund.getReason());</span>
+<span class="fc" id="L191">        response.setStatus(refund.getStatus());</span>
+<span class="fc" id="L192">        response.setRequestDate(refund.getRequestDate());</span>
+
+<span class="fc" id="L194">        return response;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

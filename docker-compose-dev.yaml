@@ -171,3 +171,6 @@ volumes:
 networks:
   eventpro-net:
     driver: bridge
+
+
+#    ;laksjdflkasjd;lfkjasl;kdfj

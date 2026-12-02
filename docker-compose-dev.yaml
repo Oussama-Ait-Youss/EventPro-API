@@ -94,6 +94,30 @@ services:
       - eventpro-net
     restart: unless-stopped
 
+  ## =======================================
+  ## image of the eventpro app (i add just for testing it before i publish the imag ein the docker hub!!)
+  ## =======================================
+  eventpro-app:
+    image: eventpro-app:1.0
+    container_name: eventpro-app
+
+    ports:
+      - "127.0.0.1:8081:8080"
+
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/eventpro_db
+      SPRING_DATASOURCE_USERNAME: ${EVENTPRO_DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${EVENTPRO_DB_PASSWORD}
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    networks:
+      - eventpro-net
+
+    restart: unless-stopped
+
   # ==================================
   # JENKINS (JAVA 21 + DOCKER CLI)
   # ==================================

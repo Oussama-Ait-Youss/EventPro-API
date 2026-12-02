@@ -56,6 +56,39 @@ pipeline {
                                  fingerprint: true
             }
         }
+        stage('7. Docker Build') {
+            steps {
+                sh '''
+                    docker build \
+                        -t oussamaaityouss/eventpro:${BUILD_NUMBER} \
+                        -t oussamaaityouss/eventpro:latest .
+                '''
+            }
+        }
+        stage('8. Docker Push') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+
+                        export DOCKER_CONFIG=$(mktemp -d)
+                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+                        echo "$DOCKER_TOKEN" | docker login \
+                            -u "$DOCKER_USER" --password-stdin
+
+                        docker push oussamaaityouss/eventpro:${BUILD_NUMBER}
+                        docker push oussamaaityouss/eventpro:latest
+                    '''
+                }
+            }
+        }
     }
 
     post {
@@ -77,18 +110,3 @@ pipeline {
     }
 }
 
-// hadaaaaaaaaaaaaaaaaaaaaaaaaaaaa test akldsfjsdalfjalksdjf
-// hadaaaaaaaaaaaaaaaaaaaaaaaaaaaa test akldsfjsdalfjalksdjf
-// hadaaaaaaaaaaaaaaaaaaaaaaaaaaaa test akldsfjsdalfjalksdjf
-// hadaaaaaaaaaaaaaaaaaaaaaaaaaaaa test akldsfjsdalfjalksdjf
-// hadaaaaaaaaaaaaaaaaaaaaaaaaaaaa test akldsfjsdalfjalksdjf
-// hadaaaaaaaaaaaaaaaaaaaaaaaaaaaa test akldsfjsdalfjalksdjf
-// hadaaaaaaaaaaaaaaaaaaaaaaaaaaaa test akldsfjsdalfjalksdjf
-// hadaaaaaaaaaaaaaaaaaaaaaaaaaaaa test akldsfjsdalfjalksdjf
-// hadaaaaaaaaaaaaaaaaaaaaaaaaaaaa test akldsfjsdalfjalksdjf
-// hadaaaaaaaaaaaaaaaaaaaaaaaaaaaa test akldsfjsdalfjalksdjf
-// hadaaaaaaaaaaaaaaaaaaaaaaaaaaaa test akldsfjsdalfjalksdjf
-// hadaaaaaaaaaaaaaaaaaaaaaaaaaaaa test akldsfjsdalfjalksdjf
-// hadaaaaaaaaaaaaaaaaaaaaaaaaaaaa test akldsfjsdalfjalksdjf
-// hadaaaaaaaaaaaaaaaaaaaaaaaaaaaa test akldsfjsdalfjalksdjf
-// hadaaaaaaaaaaaaaaaaaaaaaaaaaaaa test akldsfjsdalfjalksdjf

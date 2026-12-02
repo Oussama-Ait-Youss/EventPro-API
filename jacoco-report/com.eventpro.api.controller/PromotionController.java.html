@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PromotionController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.controller</a> &gt; <span class="el_source">PromotionController.java</span></div><h1>PromotionController.java</h1><pre class="source lang-java linenums">package com.eventpro.api.controller;
+
+import com.eventpro.api.dto.promotion.PromotionCreateRequest;
+import com.eventpro.api.dto.promotion.PromotionResponse;
+import com.eventpro.api.dto.promotion.PromotionUpdateRequest;
+import com.eventpro.api.service.PromotionService;
+
+import jakarta.validation.Valid;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping(&quot;/api/promotions&quot;)
+public class PromotionController {
+
+    private final PromotionService promotionService;
+
+<span class="nc" id="L23">    public PromotionController(PromotionService promotionService) {</span>
+<span class="nc" id="L24">        this.promotionService = promotionService;</span>
+<span class="nc" id="L25">    }</span>
+
+    @PostMapping(&quot;/organizers/{organizerId}/events/{eventId}&quot;)
+    public ResponseEntity&lt;PromotionResponse&gt; createPromotion(
+            @PathVariable Long organizerId,
+            @PathVariable Long eventId,
+            @Valid @RequestBody PromotionCreateRequest request) {
+
+<span class="nc" id="L33">        PromotionResponse response = promotionService.createPromotion(</span>
+                organizerId,
+                eventId,
+                request
+        );
+
+<span class="nc" id="L39">        return ResponseEntity</span>
+<span class="nc" id="L40">                .status(HttpStatus.CREATED)</span>
+<span class="nc" id="L41">                .body(response);</span>
+    }
+
+//    @GetMapping
+//    public ResponseEntity&lt;List&lt;PromotionResponse&gt;&gt; getAllPromotions() {
+//        return ResponseEntity.ok(promotionService.getAllPromotions());
+//    }
+
+    @DeleteMapping(&quot;/{promotionId}/{organizerId}&quot;)
+    public ResponseEntity&lt;Void&gt; deletePromotion(
+            @RequestParam Long organizerId,
+            @PathVariable Long promotionId
+    ) {
+
+<span class="nc" id="L55">        promotionService.deletePromotion(</span>
+                organizerId,
+                promotionId
+        );
+
+<span class="nc" id="L60">        return ResponseEntity.noContent().build();</span>
+    }
+
+    @PutMapping(&quot;/organizers/{organizerId}/events/{eventId}/{promotionId}&quot;)
+    public ResponseEntity&lt;PromotionResponse&gt; updatePromotion(
+            @PathVariable Long organizerId,
+            @PathVariable Long eventId,
+            @PathVariable Long promotionId,
+            @Valid @RequestBody PromotionUpdateRequest request) {
+
+<span class="nc" id="L70">        return ResponseEntity.ok(</span>
+<span class="nc" id="L71">                promotionService.updatePromotion(</span>
+                        organizerId,
+                        eventId,
+                        promotionId,
+                        request
+                )
+        );
+    }
+
+    @GetMapping
+    public ResponseEntity&lt;List&lt;PromotionResponse&gt;&gt; getAllActivePromotions() {
+
+<span class="nc" id="L83">        List&lt;PromotionResponse&gt; promotions =</span>
+<span class="nc" id="L84">                promotionService.getAllActivePromotions();</span>
+
+<span class="nc" id="L86">        return ResponseEntity.ok(promotions);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

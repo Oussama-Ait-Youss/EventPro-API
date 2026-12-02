@@ -1,0 +1,511 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReservationServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.service.impl</a> &gt; <span class="el_source">ReservationServiceImpl.java</span></div><h1>ReservationServiceImpl.java</h1><pre class="source lang-java linenums">package com.eventpro.api.service.impl;
+
+import com.eventpro.api.aop.annotation.Auditable;
+import com.eventpro.api.dto.reservation.ReservationCreateRequest;
+import com.eventpro.api.dto.reservation.ReservationLineRequest;
+import com.eventpro.api.dto.reservation.ReservationResponse;
+import com.eventpro.api.mapper.ReservationMapper;
+import com.eventpro.api.model.Client;
+import com.eventpro.api.model.Event;
+import com.eventpro.api.model.Promotion;
+import com.eventpro.api.model.Reservation;
+import com.eventpro.api.model.ReservationLine;
+import com.eventpro.api.model.TicketCategoriesPerEvent;
+import com.eventpro.api.model.enums.EventStatus;
+import com.eventpro.api.model.enums.ReservationStatus;
+import com.eventpro.api.repository.ClientRepository;
+import com.eventpro.api.repository.EventRepository;
+import com.eventpro.api.repository.PromotionRepository;
+import com.eventpro.api.repository.ReservationLineRepository;
+import com.eventpro.api.repository.ReservationRepository;
+import com.eventpro.api.repository.TicketCategoriesPerEventRepository;
+import com.eventpro.api.service.ReservationService;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.*;
+
+@Service
+public class ReservationServiceImpl implements ReservationService {
+
+    private final ReservationRepository reservationRepository;
+    private final ReservationLineRepository reservationLineRepository;
+    private final ClientRepository clientRepository;
+    private final EventRepository eventRepository;
+    private final TicketCategoriesPerEventRepository categoryRepository;
+    private final PromotionRepository promotionRepository;
+    private final ReservationMapper reservationMapper;
+
+    public ReservationServiceImpl(
+            ReservationRepository reservationRepository,
+            ReservationLineRepository reservationLineRepository,
+            ClientRepository clientRepository,
+            EventRepository eventRepository,
+            TicketCategoriesPerEventRepository categoryRepository,
+            PromotionRepository promotionRepository,
+<span class="fc" id="L52">            ReservationMapper reservationMapper) {</span>
+
+<span class="fc" id="L54">        this.reservationRepository = reservationRepository;</span>
+<span class="fc" id="L55">        this.reservationLineRepository = reservationLineRepository;</span>
+<span class="fc" id="L56">        this.clientRepository = clientRepository;</span>
+<span class="fc" id="L57">        this.eventRepository = eventRepository;</span>
+<span class="fc" id="L58">        this.categoryRepository = categoryRepository;</span>
+<span class="fc" id="L59">        this.promotionRepository = promotionRepository;</span>
+<span class="fc" id="L60">        this.reservationMapper = reservationMapper;</span>
+<span class="fc" id="L61">    }</span>
+
+    @Override
+    @Auditable(action = &quot;CREATE&quot;, resource = &quot;RESERVATION&quot;)
+    @Transactional
+    public ReservationResponse createReservation(
+            Long clientId,
+            ReservationCreateRequest request) {
+
+        // 1. Validate the request.
+<span class="pc bpc" id="L71" title="2 of 4 branches missed.">        if (request == null || request.getEventId() == null) {</span>
+<span class="nc" id="L72">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Event ID is required&quot;
+            );
+        }
+
+<span class="fc" id="L78">        List&lt;ReservationLineRequest&gt; requestedLines = request.getLines();</span>
+
+<span class="pc bpc" id="L80" title="2 of 4 branches missed.">        if (requestedLines == null || requestedLines.isEmpty()) {</span>
+<span class="nc" id="L81">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;At least one ticket category is required&quot;
+            );
+        }
+
+        // Validate quantities and prevent duplicate categories.
+<span class="fc" id="L88">        Set&lt;Long&gt; categoryIds = new HashSet&lt;&gt;();</span>
+
+<span class="fc bfc" id="L90" title="All 2 branches covered.">        for (ReservationLineRequest line : requestedLines) {</span>
+
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">            if (line == null</span>
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">                    || line.getEventTicketCategoryId() == null</span>
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">                    || line.getQuantity() == null</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">                    || line.getQuantity() &lt;= 0) {</span>
+
+<span class="fc" id="L97">                throw new ResponseStatusException(</span>
+                        HttpStatus.BAD_REQUEST,
+                        &quot;Each reservation line must have a valid category ID and positive quantity&quot;
+                );
+            }
+
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">            if (!categoryIds.add(line.getEventTicketCategoryId())) {</span>
+<span class="nc" id="L104">                throw new ResponseStatusException(</span>
+                        HttpStatus.BAD_REQUEST,
+                        &quot;Duplicate ticket categories are not allowed&quot;
+                );
+            }
+<span class="fc" id="L109">        }</span>
+
+        // 2. Find and lock the client.
+<span class="fc" id="L112">        Client client = clientRepository.findByIdForUpdate(clientId)</span>
+<span class="pc" id="L113">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Client not found&quot;
+                ));
+
+        // 3. Find the event.
+<span class="fc" id="L119">        Event event = eventRepository.findById(request.getEventId())</span>
+<span class="pc" id="L120">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Event not found&quot;
+                ));
+
+<span class="fc bfc" id="L125" title="All 2 branches covered.">        if (event.getStatus() != EventStatus.PUBLISHED) {</span>
+<span class="fc" id="L126">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Only published events accept reservations&quot;
+            );
+        }
+
+        // 4. Validate the ticket sales period.
+<span class="fc" id="L133">        LocalDateTime now = LocalDateTime.now();</span>
+
+<span class="pc bpc" id="L135" title="1 of 2 branches missed.">        if (event.getSalesOpeningDate() == null</span>
+<span class="pc bpc" id="L136" title="1 of 2 branches missed.">                || event.getSalesClosingDate() == null</span>
+<span class="pc bpc" id="L137" title="1 of 2 branches missed.">                || now.isBefore(event.getSalesOpeningDate())</span>
+<span class="pc bpc" id="L138" title="1 of 2 branches missed.">                || now.isAfter(event.getSalesClosingDate())) {</span>
+
+<span class="nc" id="L140">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Ticket sales are not open&quot;
+            );
+        }
+
+        // 5. Sort category IDs to help maintain a consistent lock order.
+<span class="fc" id="L147">        List&lt;ReservationLineRequest&gt; sortedLines =</span>
+                new ArrayList&lt;&gt;(requestedLines);
+
+<span class="fc" id="L150">        sortedLines.sort(</span>
+<span class="fc" id="L151">                Comparator.comparing(</span>
+                        ReservationLineRequest::getEventTicketCategoryId
+                )
+        );
+
+        // 6. Initialize the reservation.
+<span class="fc" id="L157">        Reservation reservation = new Reservation();</span>
+
+<span class="fc" id="L159">        reservation.setClient(client);</span>
+<span class="fc" id="L160">        reservation.setEvent(event);</span>
+<span class="fc" id="L161">        reservation.setStatus(ReservationStatus.PENDING);</span>
+<span class="fc" id="L162">        reservation.setCreationDate(now);</span>
+<span class="fc" id="L163">        reservation.setExpirationDate(now.plusMinutes(10));</span>
+
+<span class="fc" id="L165">        BigDecimal subtotal = BigDecimal.ZERO;</span>
+
+        // 7. Validate categories, stock, quotas, and calculate line totals.
+<span class="fc bfc" id="L168" title="All 2 branches covered.">        for (ReservationLineRequest lineRequest : sortedLines) {</span>
+
+<span class="fc" id="L170">            Long categoryId = lineRequest.getEventTicketCategoryId();</span>
+<span class="fc" id="L171">            int quantity = lineRequest.getQuantity();</span>
+
+<span class="fc" id="L173">            TicketCategoriesPerEvent category =</span>
+<span class="fc" id="L174">                    categoryRepository.findByIdForUpdate(categoryId)</span>
+<span class="fc" id="L175">                            .orElseThrow(() -&gt;</span>
+<span class="nc" id="L176">                                    new ResponseStatusException(</span>
+                                            HttpStatus.NOT_FOUND,
+                                            &quot;Ticket category not found: &quot; + categoryId
+                                    )
+                            );
+
+            // Ensure the category belongs to the requested event.
+<span class="pc bpc" id="L183" title="1 of 2 branches missed.">            if (category.getEvent() == null</span>
+<span class="pc bpc" id="L184" title="1 of 2 branches missed.">                    || !category.getEvent().getId().equals(event.getId())) {</span>
+
+<span class="nc" id="L186">                throw new ResponseStatusException(</span>
+                        HttpStatus.BAD_REQUEST,
+                        &quot;Ticket category does not belong to this event&quot;
+                );
+            }
+
+            // Check available ticket stock.
+<span class="fc bfc" id="L193" title="All 2 branches covered.">            if (!category.hasAvailableStock(quantity)) {</span>
+<span class="fc" id="L194">                throw new ResponseStatusException(</span>
+                        HttpStatus.CONFLICT,
+                        &quot;Not enough available tickets for category &quot; + categoryId
+                );
+            }
+
+            // Check the client's active ticket quota.
+<span class="fc" id="L201">            Long existingQuantity =</span>
+<span class="fc" id="L202">                    reservationLineRepository.countActiveTicketsByClientAndCategory(</span>
+                            clientId,
+                            categoryId,
+                            ReservationStatus.CONFIRMED,
+                            ReservationStatus.PENDING,
+                            now
+                    );
+
+<span class="pc bpc" id="L210" title="1 of 2 branches missed.">            if (existingQuantity == null) {</span>
+<span class="nc" id="L211">                existingQuantity = 0L;</span>
+            }
+
+<span class="fc" id="L214">            if (existingQuantity + quantity</span>
+<span class="pc bpc" id="L215" title="1 of 2 branches missed.">                    &gt; category.getMaxQuotaPerClient()) {</span>
+
+<span class="nc" id="L217">                throw new ResponseStatusException(</span>
+                        HttpStatus.BAD_REQUEST,
+                        &quot;Maximum ticket quota per client exceeded for category &quot;
+                                + categoryId
+                );
+            }
+
+            // Validate the category price.
+<span class="fc" id="L225">            BigDecimal unitPrice = category.getUnitPrice();</span>
+
+<span class="pc bpc" id="L227" title="2 of 4 branches missed.">            if (unitPrice == null || unitPrice.signum() &lt; 0) {</span>
+<span class="nc" id="L228">                throw new ResponseStatusException(</span>
+                        HttpStatus.INTERNAL_SERVER_ERROR,
+                        &quot;Invalid ticket category price&quot;
+                );
+            }
+
+            // Calculate the reservation line subtotal.
+<span class="fc" id="L235">            BigDecimal lineSubtotal = unitPrice.multiply(</span>
+<span class="fc" id="L236">                    BigDecimal.valueOf(quantity)</span>
+            );
+
+<span class="fc" id="L239">            subtotal = subtotal.add(lineSubtotal);</span>
+
+            // Reserve the requested stock.
+<span class="fc" id="L242">            Integer reservedQuantity = category.getReservedQuantity();</span>
+
+<span class="pc bpc" id="L244" title="1 of 2 branches missed.">            if (reservedQuantity == null) {</span>
+<span class="nc" id="L245">                reservedQuantity = 0;</span>
+            }
+
+<span class="fc" id="L248">            category.setReservedQuantity(reservedQuantity + quantity);</span>
+
+            // Create the reservation line.
+<span class="fc" id="L251">            ReservationLine reservationLine = new ReservationLine();</span>
+
+<span class="fc" id="L253">            reservationLine.setTicketCategoryPerEvent(category);</span>
+<span class="fc" id="L254">            reservationLine.setQuantity(quantity);</span>
+<span class="fc" id="L255">            reservationLine.setUnitPrice(unitPrice);</span>
+<span class="fc" id="L256">            reservationLine.setSubtotal(lineSubtotal);</span>
+
+<span class="fc" id="L258">            reservation.addLine(reservationLine);</span>
+<span class="fc" id="L259">        }</span>
+
+        // 8. Validate the optional promo code.
+<span class="fc" id="L262">        Promotion promotion = null;</span>
+<span class="fc" id="L263">        BigDecimal discountAmount = BigDecimal.ZERO;</span>
+
+<span class="fc" id="L265">        String promoCode = request.getPromoCode();</span>
+
+<span class="pc bpc" id="L267" title="3 of 4 branches missed.">        if (promoCode != null &amp;&amp; !promoCode.isBlank()) {</span>
+
+<span class="nc" id="L269">            String normalizedCode = promoCode.trim();</span>
+
+<span class="nc" id="L271">            promotion = promotionRepository</span>
+<span class="nc" id="L272">                    .findByCodeIgnoreCase(normalizedCode)</span>
+<span class="nc" id="L273">                    .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                            HttpStatus.BAD_REQUEST,
+                            &quot;Invalid promo code&quot;
+                    ));
+
+            // Validate the promotion's active period.
+<span class="nc bnc" id="L279" title="All 2 branches missed.">            if (promotion.getStartDate() == null</span>
+<span class="nc bnc" id="L280" title="All 2 branches missed.">                    || promotion.getEndDate() == null</span>
+<span class="nc bnc" id="L281" title="All 2 branches missed.">                    || now.isBefore(promotion.getStartDate())</span>
+<span class="nc bnc" id="L282" title="All 2 branches missed.">                    || now.isAfter(promotion.getEndDate())) {</span>
+
+<span class="nc" id="L284">                throw new ResponseStatusException(</span>
+                        HttpStatus.BAD_REQUEST,
+                        &quot;Promo code is expired or not yet active&quot;
+                );
+            }
+
+            // Validate the promotion usage limit.
+<span class="nc bnc" id="L291" title="All 2 branches missed.">            if (promotion.getUsageLimit() != null</span>
+<span class="nc bnc" id="L292" title="All 2 branches missed.">                    &amp;&amp; promotion.getUsageCount() != null</span>
+<span class="nc" id="L293">                    &amp;&amp; promotion.getUsageCount()</span>
+<span class="nc bnc" id="L294" title="All 2 branches missed.">                    &gt;= promotion.getUsageLimit()) {</span>
+
+<span class="nc" id="L296">                throw new ResponseStatusException(</span>
+                        HttpStatus.BAD_REQUEST,
+                        &quot;Promo code usage limit has been reached&quot;
+                );
+            }
+
+            // Ensure the promotion belongs to this event.
+<span class="nc bnc" id="L303" title="All 2 branches missed.">            if (promotion.getEvent() == null</span>
+<span class="nc bnc" id="L304" title="All 2 branches missed.">                    || !promotion.getEvent().getId().equals(event.getId())) {</span>
+
+<span class="nc" id="L306">                throw new ResponseStatusException(</span>
+                        HttpStatus.BAD_REQUEST,
+                        &quot;Promo code does not apply to this event&quot;
+                );
+            }
+
+            // Calculate the discount using the Promotion entity.
+<span class="nc" id="L313">            discountAmount = promotion.calculateDiscount(subtotal);</span>
+
+<span class="nc bnc" id="L315" title="All 2 branches missed.">            if (discountAmount == null</span>
+<span class="nc bnc" id="L316" title="All 2 branches missed.">                    || discountAmount.signum() &lt; 0) {</span>
+
+<span class="nc" id="L318">                throw new ResponseStatusException(</span>
+                        HttpStatus.INTERNAL_SERVER_ERROR,
+                        &quot;Invalid promotion discount&quot;
+                );
+            }
+
+            // A discount cannot exceed the subtotal.
+<span class="nc" id="L325">            discountAmount = discountAmount.min(subtotal);</span>
+        }
+
+        // 9. Calculate the final amount.
+<span class="fc" id="L329">        BigDecimal totalAmount = subtotal.subtract(discountAmount);</span>
+
+        // 10. Associate the optional promotion with the reservation.
+<span class="fc" id="L332">        reservation.setPromotion(promotion);</span>
+
+<span class="fc" id="L334">        reservation.setTotalAmount(totalAmount);</span>
+
+        // 11. Save the reservation and return its response.
+<span class="fc" id="L337">        Reservation savedReservation =</span>
+<span class="fc" id="L338">                reservationRepository.save(reservation);</span>
+
+<span class="fc" id="L340">        return reservationMapper.toResponse(savedReservation);</span>
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ReservationResponse getReservation(
+            Long clientId,
+            Long reservationId) {
+
+<span class="fc" id="L349">        Reservation reservation = reservationRepository</span>
+<span class="fc" id="L350">                .findById(reservationId)</span>
+<span class="pc" id="L351">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Reservation not found&quot;
+                ));
+
+<span class="fc bfc" id="L356" title="All 2 branches covered.">        if (!reservation.getClient().getId().equals(clientId)) {</span>
+<span class="fc" id="L357">            throw new ResponseStatusException(</span>
+                    HttpStatus.FORBIDDEN,
+                    &quot;This reservation does not belong to this client&quot;
+            );
+        }
+
+<span class="fc" id="L363">        return reservationMapper.toResponse(reservation);</span>
+    }
+    @Override
+    @Transactional(readOnly = true)
+    public List&lt;ReservationResponse&gt; getClientReservations(Long clientId) {
+
+<span class="pc bpc" id="L369" title="1 of 2 branches missed.">        if (!clientRepository.existsById(clientId)) {</span>
+<span class="nc" id="L370">            throw new ResponseStatusException(</span>
+                    HttpStatus.NOT_FOUND,
+                    &quot;Client not found&quot;
+            );
+        }
+
+<span class="fc" id="L376">        return reservationRepository.findByClient_Id(clientId)</span>
+<span class="fc" id="L377">                .stream()</span>
+<span class="fc" id="L378">                .map(reservationMapper::toResponse)</span>
+<span class="fc" id="L379">                .toList();</span>
+    }
+    @Override
+    @Auditable(action = &quot;CANCEL&quot;, resource = &quot;RESERVATION&quot;)
+    @Transactional
+    public ReservationResponse cancelReservation(
+            Long clientId,
+            Long reservationId) {
+
+<span class="fc" id="L388">        Reservation reservation = reservationRepository</span>
+<span class="fc" id="L389">                .findByIdForUpdate(reservationId)</span>
+<span class="pc" id="L390">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Reservation not found&quot;
+                ));
+
+<span class="pc bpc" id="L395" title="1 of 2 branches missed.">        if (!reservation.getClient().getId().equals(clientId)) {</span>
+<span class="nc" id="L396">            throw new ResponseStatusException(</span>
+                    HttpStatus.FORBIDDEN,
+                    &quot;Reservation does not belong to this client&quot;
+            );
+        }
+
+<span class="pc bpc" id="L402" title="1 of 2 branches missed.">        if (reservation.getStatus() != ReservationStatus.PENDING) {</span>
+<span class="nc" id="L403">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Only pending reservations can be cancelled directly&quot;
+            );
+        }
+
+<span class="fc" id="L409">        releaseReservedTickets(reservation);</span>
+
+<span class="fc" id="L411">        reservation.setStatus(ReservationStatus.CANCELLED);</span>
+
+<span class="fc" id="L413">        return reservationMapper.toResponse(reservationRepository.save(reservation));</span>
+    }
+
+    @Scheduled(fixedRate = 60000)
+    @Override
+    @Transactional
+    public void expireReservation(Long reservationId) {
+
+        // 1. Find and lock the reservation
+<span class="fc" id="L422">        Reservation reservation = reservationRepository</span>
+<span class="fc" id="L423">                .findByIdForUpdate(reservationId)</span>
+<span class="pc" id="L424">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Reservation not found&quot;
+                ));
+
+        // 2. Check if the reservation is still pending
+<span class="pc bpc" id="L430" title="1 of 2 branches missed.">        if (reservation.getStatus() != ReservationStatus.PENDING) {</span>
+<span class="nc" id="L431">            return;</span>
+        }
+
+        // 3. Check if the reservation has actually expired
+<span class="fc bfc" id="L435" title="All 2 branches covered.">        if (reservation.getExpirationDate().isAfter(LocalDateTime.now())) {</span>
+<span class="fc" id="L436">            return;</span>
+        }
+
+        // 4. Release reserved ticket quantities
+<span class="fc" id="L440">        releaseReservedTickets(reservation);</span>
+
+        // 5. Change reservation status
+<span class="fc" id="L443">        reservation.setStatus(ReservationStatus.EXPIRED);</span>
+
+        // 6. Save changes
+<span class="fc" id="L446">        reservationRepository.save(reservation);</span>
+<span class="fc" id="L447">    }</span>
+
+    private void releaseReservedTickets(Reservation reservation) {
+
+<span class="fc bfc" id="L451" title="All 2 branches covered.">        for (ReservationLine line : reservation.getLines()) {</span>
+
+<span class="fc" id="L453">            TicketCategoriesPerEvent category =</span>
+<span class="fc" id="L454">                    categoryRepository.findByIdForUpdate(</span>
+<span class="fc" id="L455">                            line.getTicketCategoryPerEvent().getId()</span>
+<span class="pc" id="L456">                    ).orElseThrow(() -&gt; new ResponseStatusException(</span>
+                            HttpStatus.NOT_FOUND,
+                            &quot;Ticket category not found&quot;
+                    ));
+
+<span class="pc bpc" id="L461" title="1 of 2 branches missed.">            int reserved = category.getReservedQuantity() == null</span>
+<span class="nc" id="L462">                    ? 0</span>
+<span class="fc" id="L463">                    : category.getReservedQuantity();</span>
+
+<span class="fc" id="L465">            int quantity = line.getQuantity();</span>
+
+<span class="fc" id="L467">            category.setReservedQuantity(</span>
+<span class="fc" id="L468">                    Math.max(0, reserved - quantity)</span>
+            );
+<span class="fc" id="L470">        }</span>
+<span class="fc" id="L471">    }</span>
+
+
+
+    //===========================================================================
+    //Mise en situation 1 : Requête JPQL, Exception &amp; Controller
+    //===========================================================================
+
+    @Override
+    @Transactional
+    public List&lt;ReservationResponse&gt; RechercheReservation(Long eventId,String status,String email,String nomCategorie,int quantityMin){
+
+
+        //check the event
+        // 3. Find the event.
+<span class="fc" id="L486">        Event event = eventRepository.findById(eventId)</span>
+<span class="pc" id="L487">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Event not found&quot;
+                ));
+
+
+        //check le client by email
+<span class="pc bpc" id="L494" title="1 of 2 branches missed.">        if (!clientRepository.existsByEmail(email)) {</span>
+<span class="nc" id="L495">            throw new ResponseStatusException(</span>
+                    HttpStatus.NOT_FOUND,
+                    &quot;Client not found&quot;
+            );
+        }
+
+
+<span class="fc" id="L502">        Optional&lt;Client&gt; client = clientRepository.findByEmail(email);</span>
+
+
+<span class="fc" id="L505">        return reservationRepository.findByClient_Id(client.get().getId())</span>
+<span class="fc" id="L506">                .stream()</span>
+<span class="fc" id="L507">                .map(reservationMapper::toResponse)</span>
+<span class="fc" id="L508">                .toList();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

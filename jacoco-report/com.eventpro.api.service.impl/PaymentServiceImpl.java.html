@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PaymentServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.service.impl</a> &gt; <span class="el_source">PaymentServiceImpl.java</span></div><h1>PaymentServiceImpl.java</h1><pre class="source lang-java linenums">
+package com.eventpro.api.service.impl;
+
+import com.eventpro.api.dto.payment.PaymentCreateRequest;
+import com.eventpro.api.dto.payment.PaymentResponse;
+
+import com.eventpro.api.model.Payment;
+import com.eventpro.api.model.Reservation;
+import com.eventpro.api.model.ReservationLine;
+import com.eventpro.api.model.Ticket;
+import com.eventpro.api.model.TicketCategoriesPerEvent;
+
+import com.eventpro.api.model.enums.PaymentStatus;
+import com.eventpro.api.model.enums.ReservationStatus;
+
+import com.eventpro.api.repository.PaymentRepository;
+import com.eventpro.api.repository.ReservationRepository;
+import com.eventpro.api.repository.TicketCategoriesPerEventRepository;
+import com.eventpro.api.repository.TicketRepository;
+
+import com.eventpro.api.service.PaymentService;
+
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class PaymentServiceImpl implements PaymentService {
+
+    private final PaymentRepository paymentRepository;
+    private final ReservationRepository reservationRepository;
+    private final TicketCategoriesPerEventRepository categoryRepository;
+    private final TicketRepository ticketRepository;
+
+    @Override
+    @Transactional
+    public PaymentResponse createPayment(PaymentCreateRequest request) {
+
+<span class="pc bpc" id="L47" title="2 of 4 branches missed.">        if (request == null || request.getReservationId() == null) {</span>
+<span class="nc" id="L48">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Reservation ID is required&quot;
+            );
+        }
+
+        // Lock reservation to prevent concurrent payment creation.
+<span class="fc" id="L55">        Reservation reservation = reservationRepository</span>
+<span class="fc" id="L56">                .findByIdForUpdate(request.getReservationId())</span>
+<span class="pc" id="L57">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Reservation not found&quot;
+                ));
+
+        // Prevent payment for an already confirmed reservation.
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">        if (reservation.getStatus() != ReservationStatus.PENDING) {</span>
+<span class="nc" id="L64">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Reservation is not awaiting payment&quot;
+            );
+        }
+
+        // Check the 10-minute reservation expiration.
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">        if (reservation.getExpirationDate() == null</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">                || !reservation.getExpirationDate().isAfter(LocalDateTime.now())) {</span>
+
+<span class="fc" id="L74">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Reservation has expired&quot;
+            );
+        }
+
+        // Prevent another payment after successful payment.
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">        if (paymentRepository.existsByReservation_IdAndStatus(</span>
+<span class="fc" id="L82">                reservation.getId(),</span>
+                PaymentStatus.SUCCESS)) {
+
+<span class="nc" id="L85">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;This reservation has already been paid&quot;
+            );
+        }
+
+        // Reuse an existing pending payment.
+<span class="fc" id="L92">        return paymentRepository</span>
+<span class="fc" id="L93">                .findFirstByReservation_IdAndStatusOrderByIdDesc(</span>
+<span class="fc" id="L94">                        reservation.getId(),</span>
+                        PaymentStatus.PENDING
+                )
+<span class="fc" id="L97">                .map(this::toResponse)</span>
+<span class="fc" id="L98">                .orElseGet(() -&gt; {</span>
+
+<span class="fc" id="L100">                    Payment payment = new Payment();</span>
+
+<span class="fc" id="L102">                    payment.setReference(</span>
+<span class="fc" id="L103">                            &quot;PAY-&quot; + UUID.randomUUID()</span>
+                    );
+
+<span class="fc" id="L106">                    payment.setReservation(reservation);</span>
+<span class="fc" id="L107">                    payment.setAmount(reservation.getTotalAmount());</span>
+<span class="fc" id="L108">                    payment.setStatus(PaymentStatus.PENDING);</span>
+
+<span class="fc" id="L110">                    return toResponse(paymentRepository.save(payment));</span>
+                });
+    }
+
+    @Override
+    @Transactional
+    public PaymentResponse completePayment(Long paymentId) {
+
+        // First retrieve the payment to identify its reservation.
+<span class="fc" id="L119">        Payment initialPayment = paymentRepository.findById(paymentId)</span>
+<span class="pc" id="L120">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Payment not found&quot;
+                ));
+
+<span class="fc" id="L125">        Long reservationId = initialPayment.getReservation().getId();</span>
+
+        // Keep the same lock order as payment creation.
+<span class="fc" id="L128">        Reservation reservation = reservationRepository</span>
+<span class="fc" id="L129">                .findByIdForUpdate(reservationId)</span>
+<span class="pc" id="L130">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Reservation not found&quot;
+                ));
+
+<span class="fc" id="L135">        Payment payment = paymentRepository.findByIdForUpdate(paymentId)</span>
+<span class="pc" id="L136">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Payment not found&quot;
+                ));
+
+        // Ensure the payment still belongs to this reservation.
+<span class="pc bpc" id="L142" title="1 of 2 branches missed.">        if (!payment.getReservation().getId().equals(reservation.getId())) {</span>
+<span class="nc" id="L143">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;Payment and reservation do not match&quot;
+            );
+        }
+
+        // Do not process the same payment twice.
+<span class="pc bpc" id="L150" title="1 of 2 branches missed.">        if (payment.getStatus() != PaymentStatus.PENDING) {</span>
+<span class="nc" id="L151">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Only pending payments can be completed&quot;
+            );
+        }
+
+        // Check reservation status.
+<span class="pc bpc" id="L158" title="1 of 2 branches missed.">        if (reservation.getStatus() != ReservationStatus.PENDING) {</span>
+<span class="nc" id="L159">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Reservation is not awaiting payment&quot;
+            );
+        }
+
+        // Check expiration again.
+<span class="pc bpc" id="L166" title="1 of 2 branches missed.">        if (reservation.getExpirationDate() == null</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">                || !reservation.getExpirationDate().isAfter(LocalDateTime.now())) {</span>
+
+<span class="fc" id="L169">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Reservation has expired&quot;
+            );
+        }
+
+        // 1. Update ticket stock and generate tickets.
+<span class="fc bfc" id="L176" title="All 2 branches covered.">        for (ReservationLine line : reservation.getLines()) {</span>
+
+<span class="fc" id="L178">            TicketCategoriesPerEvent category = categoryRepository</span>
+<span class="fc" id="L179">                    .findByIdForUpdate(</span>
+<span class="fc" id="L180">                            line.getTicketCategoryPerEvent().getId()</span>
+                    )
+<span class="pc" id="L182">                    .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                            HttpStatus.NOT_FOUND,
+                            &quot;Ticket category not found&quot;
+                    ));
+
+<span class="fc" id="L187">            int quantity = line.getQuantity();</span>
+
+<span class="pc bpc" id="L189" title="1 of 2 branches missed.">            int reserved = category.getReservedQuantity() == null</span>
+<span class="nc" id="L190">                    ? 0</span>
+<span class="fc" id="L191">                    : category.getReservedQuantity();</span>
+
+<span class="pc bpc" id="L193" title="1 of 2 branches missed.">            if (reserved &lt; quantity) {</span>
+<span class="nc" id="L194">                throw new ResponseStatusException(</span>
+                        HttpStatus.CONFLICT,
+                        &quot;Reserved ticket quantity is inconsistent&quot;
+                );
+            }
+
+<span class="fc" id="L200">            category.setReservedQuantity(reserved - quantity);</span>
+
+<span class="pc bpc" id="L202" title="1 of 2 branches missed.">            int sold = category.getSoldQuantity() == null</span>
+<span class="nc" id="L203">                    ? 0</span>
+<span class="fc" id="L204">                    : category.getSoldQuantity();</span>
+
+<span class="fc" id="L206">            category.setSoldQuantity(sold + quantity);</span>
+
+            // Generate one ticket for each reserved ticket.
+<span class="fc bfc" id="L209" title="All 2 branches covered.">            for (int i = 0; i &lt; quantity; i++) {</span>
+
+<span class="fc" id="L211">                Ticket ticket = new Ticket();</span>
+
+<span class="fc" id="L213">                ticket.setReservationLine(line);</span>
+<span class="fc" id="L214">                ticket.setTicketCategoryPerEvent(category);</span>
+
+                // Ticket code and issue date are generated by @PrePersist.
+<span class="fc" id="L217">                ticketRepository.save(ticket);</span>
+            }
+<span class="fc" id="L219">        }</span>
+
+        // 2. Mark payment as successful.
+<span class="fc" id="L222">        payment.setStatus(PaymentStatus.SUCCESS);</span>
+<span class="fc" id="L223">        payment.setPaymentDate(LocalDateTime.now());</span>
+
+        // 3. Confirm the reservation.
+<span class="fc" id="L226">        reservation.setStatus(ReservationStatus.CONFIRMED);</span>
+
+<span class="fc" id="L228">        paymentRepository.save(payment);</span>
+<span class="fc" id="L229">        reservationRepository.save(reservation);</span>
+
+<span class="fc" id="L231">        return toResponse(payment);</span>
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PaymentResponse getPayment(Long paymentId) {
+
+<span class="fc" id="L238">        Payment payment = paymentRepository.findById(paymentId)</span>
+<span class="pc" id="L239">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Payment not found&quot;
+                ));
+
+<span class="fc" id="L244">        return toResponse(payment);</span>
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List&lt;PaymentResponse&gt; getPaymentsByReservation(Long reservationId) {
+
+<span class="pc bpc" id="L251" title="1 of 2 branches missed.">        if (!reservationRepository.existsById(reservationId)) {</span>
+<span class="nc" id="L252">            throw new ResponseStatusException(</span>
+                    HttpStatus.NOT_FOUND,
+                    &quot;Reservation not found&quot;
+            );
+        }
+
+<span class="fc" id="L258">        return paymentRepository.findByReservation_Id(reservationId)</span>
+<span class="fc" id="L259">                .stream()</span>
+<span class="fc" id="L260">                .map(this::toResponse)</span>
+<span class="fc" id="L261">                .toList();</span>
+    }
+
+    private PaymentResponse toResponse(Payment payment) {
+
+<span class="fc" id="L266">        PaymentResponse response = new PaymentResponse();</span>
+
+<span class="fc" id="L268">        response.setId(payment.getId());</span>
+<span class="fc" id="L269">        response.setReference(payment.getReference());</span>
+<span class="fc" id="L270">        response.setReservationId(payment.getReservation().getId());</span>
+<span class="fc" id="L271">        response.setAmount(payment.getAmount());</span>
+<span class="fc" id="L272">        response.setPaymentDate(payment.getPaymentDate());</span>
+<span class="fc" id="L273">        response.setStatus(payment.getStatus());</span>
+
+<span class="fc" id="L275">        return response;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PerformanceAspect.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.aop</a> &gt; <span class="el_source">PerformanceAspect.java</span></div><h1>PerformanceAspect.java</h1><pre class="source lang-java linenums">package com.eventpro.api.aop;
+
+import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.annotation.Around;
+import org.aspectj.lang.annotation.Aspect;
+import org.aspectj.lang.annotation.Pointcut;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.util.concurrent.TimeUnit;
+
+@Aspect
+@Component
+<span class="nc" id="L15">public class PerformanceAspect {</span>
+
+<span class="nc" id="L17">    private static final Logger log =</span>
+<span class="nc" id="L18">            LoggerFactory.getLogger(&quot;PERFORMANCE_LOG&quot;);</span>
+
+    private static final long SLOW_THRESHOLD_MS = 500;
+
+    // 1. Intercept service implementation methods
+    @Pointcut(
+            &quot;execution(* com.eventpro.api.service.impl..*.*(..))&quot;
+    )
+    public void serviceMethods() {
+<span class="nc" id="L27">    }</span>
+
+    // 2. Intercept repository methods
+    @Pointcut(
+            &quot;execution(* org.springframework.data.repository.Repository+.*(..))&quot;
+    )
+    public void repositoryMethods() {
+<span class="nc" id="L34">    }</span>
+
+    // 3. Monitor both layers
+    @Around(&quot;serviceMethods() || repositoryMethods()&quot;)
+    public Object measureExecutionTime(
+            ProceedingJoinPoint joinPoint) throws Throwable {
+
+<span class="nc" id="L41">        long startTime = System.nanoTime();</span>
+
+<span class="nc" id="L43">        String methodName =</span>
+<span class="nc" id="L44">                joinPoint.getSignature().toShortString();</span>
+
+<span class="nc bnc" id="L46" title="All 2 branches missed.">        String layer = isRepositoryMethod(joinPoint)</span>
+<span class="nc" id="L47">                ? &quot;REPOSITORY&quot;</span>
+<span class="nc" id="L48">                : &quot;SERVICE&quot;;</span>
+
+<span class="nc" id="L50">        String status = &quot;SUCCESS&quot;;</span>
+
+        try {
+            // Execute the original method
+<span class="nc" id="L54">            return joinPoint.proceed();</span>
+
+<span class="nc" id="L56">        } catch (Throwable exception) {</span>
+
+<span class="nc" id="L58">            status = &quot;FAILED&quot;;</span>
+
+<span class="nc" id="L60">            throw exception;</span>
+
+        } finally {
+
+            long elapsedNanos =
+<span class="nc" id="L65">                    System.nanoTime() - startTime;</span>
+
+<span class="nc" id="L67">            double durationMs =</span>
+                    elapsedNanos / 1_000_000.0;
+
+<span class="nc bnc" id="L70" title="All 2 branches missed.">            if (durationMs &gt;= SLOW_THRESHOLD_MS) {</span>
+
+<span class="nc" id="L72">                log.warn(</span>
+                        &quot;layer={} method={} durationMs={} status=SLOW outcome={}&quot;,
+                        layer,
+                        methodName,
+<span class="nc" id="L76">                        String.format(</span>
+                                java.util.Locale.ROOT,
+                                &quot;%.2f&quot;,
+<span class="nc" id="L79">                                durationMs</span>
+                        ),
+                        status
+                );
+
+            } else {
+
+<span class="nc" id="L86">                log.info(</span>
+                        &quot;layer={} method={} durationMs={} status={}&quot;,
+                        layer,
+                        methodName,
+<span class="nc" id="L90">                        String.format(</span>
+                                java.util.Locale.ROOT,
+                                &quot;%.2f&quot;,
+<span class="nc" id="L93">                                durationMs</span>
+                        ),
+                        status
+                );
+            }
+        }
+    }
+
+    private boolean isRepositoryMethod(
+            ProceedingJoinPoint joinPoint) {
+
+<span class="nc" id="L104">        return joinPoint.getTarget()</span>
+                instanceof org.springframework.data.repository.Repository;
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Promotion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.model</a> &gt; <span class="el_source">Promotion.java</span></div><h1>Promotion.java</h1><pre class="source lang-java linenums">package com.eventpro.api.model;
+
+import com.eventpro.api.model.enums.DiscountType;
+import com.eventpro.api.model.enums.PromotionStatus;
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = &quot;promotions&quot;)
+@Getter
+@Setter
+@NoArgsConstructor
+public class Promotion {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;organizer_id&quot;, nullable = false)
+    private Organizer organizer;
+
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;event_id&quot;, nullable = false, unique = true)
+    private Event event;
+
+    @Column(nullable = false, unique = true, length = 50)
+    private String code;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = &quot;discount_type&quot;, nullable = false, length = 20)
+    private DiscountType discountType;
+
+    @Column(name = &quot;discount_value&quot;, nullable = false, precision = 10, scale = 2)
+    private BigDecimal discountValue;
+
+    @Column(name = &quot;start_date&quot;, nullable = false)
+    private LocalDateTime startDate;
+
+    @Column(name = &quot;end_date&quot;, nullable = false)
+    private LocalDateTime endDate;
+
+    @Column(name = &quot;usage_limit&quot;, nullable = false)
+    private Integer usageLimit;
+
+    @Column(name = &quot;usage_count&quot;, nullable = false)
+    private Integer usageCount = 0;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private PromotionStatus status = PromotionStatus.ACTIVE;
+
+    @OneToMany(mappedBy = &quot;promotion&quot;, fetch = FetchType.LAZY)
+    private List&lt;Reservation&gt; reservations = new ArrayList&lt;&gt;();
+
+
+    public boolean isValid() {
+<span class="nc" id="L66">        LocalDateTime now = LocalDateTime.now();</span>
+
+<span class="nc bnc" id="L68" title="All 4 branches missed.">        return startDate != null</span>
+                &amp;&amp; endDate != null
+<span class="nc bnc" id="L70" title="All 2 branches missed.">                &amp;&amp; !now.isBefore(startDate)</span>
+<span class="nc bnc" id="L71" title="All 6 branches missed.">                &amp;&amp; !now.isAfter(endDate)</span>
+                &amp;&amp; usageLimit != null
+                &amp;&amp; usageCount != null
+<span class="nc bnc" id="L74" title="All 2 branches missed.">                &amp;&amp; usageCount &lt; usageLimit;</span>
+    }
+
+    public BigDecimal calculateDiscount(BigDecimal amount) {
+<span class="nc bnc" id="L78" title="All 6 branches missed.">        if (amount == null || amount.signum() &lt;= 0 || !isValid()) {</span>
+<span class="nc" id="L79">            return BigDecimal.ZERO;</span>
+        }
+
+<span class="nc bnc" id="L82" title="All 4 branches missed.">        if (discountValue == null || discountValue.signum() &lt;= 0) {</span>
+<span class="nc" id="L83">            return BigDecimal.ZERO;</span>
+        }
+
+        BigDecimal discount;
+
+<span class="nc bnc" id="L88" title="All 2 branches missed.">        if (discountType == DiscountType.PERCENTAGE) {</span>
+<span class="nc" id="L89">            discount = amount</span>
+<span class="nc" id="L90">                    .multiply(discountValue)</span>
+<span class="nc" id="L91">                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);</span>
+        } else {
+<span class="nc" id="L93">            discount = discountValue;</span>
+        }
+
+<span class="nc" id="L96">        return discount.min(amount);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

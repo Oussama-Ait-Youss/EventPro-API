@@ -1,0 +1,326 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PromotionServiceImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.service.impl</a> &gt; <span class="el_source">PromotionServiceImpl.java</span></div><h1>PromotionServiceImpl.java</h1><pre class="source lang-java linenums">package com.eventpro.api.service.impl;
+
+import com.eventpro.api.aop.annotation.Auditable;
+import com.eventpro.api.dto.event.EventCreateRequest;
+import com.eventpro.api.dto.promotion.PromotionCreateRequest;
+import com.eventpro.api.dto.promotion.PromotionResponse;
+import com.eventpro.api.dto.promotion.PromotionUpdateRequest;
+import com.eventpro.api.exception.EventNotFoundException;
+import com.eventpro.api.exception.OrganizerNotFound;
+import com.eventpro.api.exception.PromotionCodeAlreadyExistsException;
+import com.eventpro.api.mapper.EventMapper;
+import com.eventpro.api.mapper.PromotionMapper;
+import com.eventpro.api.model.Event;
+import com.eventpro.api.model.Organizer;
+import com.eventpro.api.model.Promotion;
+import com.eventpro.api.model.enums.DiscountType;
+import com.eventpro.api.model.enums.PromotionStatus;
+import com.eventpro.api.repository.EventRepository;
+import com.eventpro.api.repository.OrganizerRepository;
+import com.eventpro.api.repository.PromotionRepository;
+import com.eventpro.api.repository.TicketCategoryRepository;
+import com.eventpro.api.service.PromotionService;
+import jakarta.transaction.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+
+
+@Service
+public class PromotionServiceImpl implements PromotionService {
+
+
+//
+//    private final EventRepository eventRepository;
+//    private final OrganizerRepository organizerRepository;
+//    private final TicketCategoryRepository ticketCategoryRepository;
+//    private final EventMapper eventMapper;
+
+    private final PromotionRepository promotionRepository;
+    private final PromotionMapper promotionMapper;
+    private final EventRepository eventRepository;
+    private final OrganizerRepository organizerRepository;
+
+<span class="fc" id="L50">    public PromotionServiceImpl(PromotionRepository promotionRepository, PromotionMapper promotionMapper, EventRepository eventRepository, OrganizerRepository organizerRepository) {</span>
+<span class="fc" id="L51">        this.promotionRepository = promotionRepository;</span>
+<span class="fc" id="L52">        this.promotionMapper = promotionMapper;</span>
+<span class="fc" id="L53">        this.eventRepository = eventRepository;</span>
+<span class="fc" id="L54">        this.organizerRepository = organizerRepository;</span>
+<span class="fc" id="L55">    }</span>
+
+    @Override
+    @Transactional
+    public List&lt;PromotionResponse&gt; getAllPromotions() {
+<span class="fc" id="L60">        return promotionRepository.findAll()</span>
+<span class="fc" id="L61">                .stream()</span>
+<span class="fc" id="L62">                .map(promotionMapper::toResponse)</span>
+<span class="fc" id="L63">                .toList();</span>
+    }
+
+
+
+
+    @Auditable(action = &quot;UPDATE&quot;, resource = &quot;PROMOTION&quot;)
+    @Override
+    @Transactional
+    public PromotionResponse updatePromotion(
+            Long organizerId,
+            Long eventId,
+            Long promotionId,
+            PromotionUpdateRequest request) {
+
+<span class="fc" id="L78">        Promotion promotion = promotionRepository.findById(promotionId)</span>
+<span class="fc" id="L79">                .orElseThrow(() -&gt;</span>
+<span class="nc" id="L80">                        new ResponseStatusException(</span>
+                                HttpStatus.NOT_FOUND,
+                                &quot;Promotion not found&quot;
+                        )
+                );
+
+        // Verify ownership and event association
+<span class="pc bpc" id="L87" title="1 of 2 branches missed.">        if (!promotion.getOrganizer().getId().equals(organizerId)</span>
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">                || !promotion.getEvent().getId().equals(eventId)) {</span>
+
+<span class="nc" id="L90">            throw new ResponseStatusException(</span>
+                    HttpStatus.FORBIDDEN,
+                    &quot;This promotion does not belong to the specified organizer and event&quot;
+            );
+        }
+
+<span class="fc" id="L96">        String normalizedCode = request.getCode()</span>
+<span class="fc" id="L97">                .trim()</span>
+<span class="fc" id="L98">                .toUpperCase(Locale.ROOT);</span>
+
+        // Check code uniqueness, excluding current promotion
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">        if (promotionRepository.existsByCodeIgnoreCaseAndIdNot(</span>
+                normalizedCode, promotionId)) {
+
+<span class="nc" id="L104">            throw new PromotionCodeAlreadyExistsException(</span>
+                    &quot;Promotion code already exists: &quot; + normalizedCode
+            );
+        }
+
+        // Validate dates
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">        if (!request.getEndDate().isAfter(request.getStartDate())) {</span>
+<span class="nc" id="L111">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Promotion end date must be after start date&quot;
+            );
+        }
+
+<span class="fc" id="L117">        Event event = promotion.getEvent();</span>
+
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">        if (request.getStartDate().isBefore(event.getSalesOpeningDate())</span>
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">                || request.getEndDate().isAfter(event.getSalesClosingDate())) {</span>
+
+<span class="nc" id="L122">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Promotion dates must be within the ticket sales period&quot;
+            );
+        }
+
+        // Validate discount
+<span class="pc bpc" id="L129" title="1 of 2 branches missed.">        if (request.getDiscountType() == DiscountType.PERCENTAGE</span>
+<span class="nc" id="L130">                &amp;&amp; request.getDiscountValue()</span>
+<span class="nc bnc" id="L131" title="All 2 branches missed.">                .compareTo(BigDecimal.valueOf(100)) &gt; 0) {</span>
+
+<span class="nc" id="L133">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Percentage discount cannot exceed 100%&quot;
+            );
+        }
+
+        // Usage limit cannot be lower than current usage
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        if (request.getUsageLimit() &lt; promotion.getUsageCount()) {</span>
+<span class="fc" id="L141">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Usage limit cannot be lower than the current usage count&quot;
+            );
+        }
+
+        // Update existing promotion
+<span class="fc" id="L148">        promotionMapper.updateEntityFromDto(request, promotion);</span>
+<span class="fc" id="L149">        promotion.setCode(normalizedCode);</span>
+<span class="fc" id="L150">        promotion.setStatus(request.getStatus());</span>
+
+<span class="fc" id="L152">        Promotion updatedPromotion = promotionRepository.save(promotion);</span>
+
+<span class="fc" id="L154">        return promotionMapper.toResponse(updatedPromotion);</span>
+    }
+
+
+
+    @Auditable(action = &quot;CREATE&quot;, resource = &quot;PROMOTION&quot;)
+    @Override
+    public PromotionResponse createPromotion(Long organizerId, Long eventId, PromotionCreateRequest request) {
+
+        //find the event
+<span class="fc" id="L164">        Event event = eventRepository.findById(eventId)</span>
+<span class="fc" id="L165">                .orElseThrow(() -&gt;</span>
+<span class="nc" id="L166">                        new EventNotFoundException(&quot;Event not found!&quot;)</span>
+                );
+        //find the organizer
+<span class="pc" id="L169">        Organizer organizer = organizerRepository.findById(organizerId).orElseThrow(() -&gt; new OrganizerNotFound(&quot;organizer not found!&quot;));</span>
+
+        // 3. Verify event ownership
+<span class="pc bpc" id="L172" title="1 of 2 branches missed.">        if (!event.getOrganizer().getId().equals(organizerId)) {</span>
+<span class="nc" id="L173">            throw new ResponseStatusException(</span>
+                    HttpStatus.FORBIDDEN,
+                    &quot;This event does not belong to the organizer&quot;
+            );
+        }
+
+        // 4. Check if event already has a promotion
+<span class="pc bpc" id="L180" title="1 of 2 branches missed.">        if (promotionRepository.existsByEventId(eventId)) {</span>
+<span class="nc" id="L181">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;This event already has a promotion&quot;
+            );
+        }
+
+        // 5. Normalize promotion code
+<span class="fc" id="L188">        String promotionCode = request.getCode()</span>
+<span class="fc" id="L189">                .trim()</span>
+<span class="fc" id="L190">                .toUpperCase(Locale.ROOT);</span>
+
+        // 6. Check duplicate code
+<span class="pc bpc" id="L193" title="1 of 2 branches missed.">        if (promotionRepository.existsByCodeIgnoreCase(promotionCode)) {</span>
+<span class="nc" id="L194">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;Promotion code already exists&quot;
+            );
+        }
+
+        // 7. Validate promotion dates
+<span class="fc" id="L201">        validateDates(request, event);</span>
+
+        // 8. Validate discount value
+<span class="fc" id="L204">        validateDiscount(request);</span>
+
+        // 9. Convert DTO to entity
+<span class="fc" id="L207">        Promotion promotion = promotionMapper.toEntity(request);</span>
+
+        // 10. Assign server-managed fields
+<span class="fc" id="L210">        promotion.setStatus(PromotionStatus.ACTIVE);</span>
+<span class="fc" id="L211">        promotion.setOrganizer(organizer);</span>
+<span class="fc" id="L212">        promotion.setEvent(event);</span>
+<span class="fc" id="L213">        promotion.setCode(promotionCode);</span>
+<span class="fc" id="L214">        promotion.setUsageCount(0);</span>
+
+        // 11. Save promotion
+<span class="fc" id="L217">        Promotion savedPromotion = promotionRepository.save(promotion);</span>
+
+        // 12. Return response DTO
+<span class="fc" id="L220">        return promotionMapper.toResponse(savedPromotion);</span>
+    }
+
+
+    private void validateDates(
+            PromotionCreateRequest request,
+            Event event) {
+
+<span class="pc bpc" id="L228" title="1 of 2 branches missed.">        if (!request.getEndDate().isAfter(request.getStartDate())) {</span>
+<span class="nc" id="L229">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Promotion end date must be after start date&quot;
+            );
+        }
+
+<span class="pc bpc" id="L235" title="1 of 2 branches missed.">        if (request.getStartDate().isBefore(LocalDateTime.now())) {</span>
+<span class="nc" id="L236">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Promotion start date cannot be in the past&quot;
+            );
+        }
+
+<span class="pc bpc" id="L242" title="1 of 2 branches missed.">        if (request.getStartDate().isBefore(event.getSalesOpeningDate())) {</span>
+<span class="nc" id="L243">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Promotion cannot start before ticket sales open&quot;
+            );
+        }
+
+<span class="pc bpc" id="L249" title="1 of 2 branches missed.">        if (request.getEndDate().isAfter(event.getSalesClosingDate())) {</span>
+<span class="nc" id="L250">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Promotion cannot end after ticket sales close&quot;
+            );
+        }
+<span class="fc" id="L255">    }</span>
+
+    @Auditable(action = &quot;SELECT&quot;,resource = &quot;PROMOTION&quot;)
+    @Override
+    @Transactional
+    public List&lt;PromotionResponse&gt; getAllActivePromotions() {
+
+<span class="fc" id="L262">        return promotionRepository</span>
+<span class="fc" id="L263">                .findByStatus(PromotionStatus.ACTIVE)</span>
+<span class="fc" id="L264">                .stream()</span>
+<span class="fc" id="L265">                .map(promotionMapper::toResponse)</span>
+<span class="fc" id="L266">                .toList();</span>
+    }
+
+    @Auditable(action = &quot;DELETE&quot;, resource = &quot;PROMOTION&quot;)
+    @Override
+    @Transactional
+    public void deletePromotion(
+            Long organizerId,
+            Long promotionId
+    ) {
+
+        // 1. Find promotion
+<span class="fc" id="L278">        Promotion promotion = promotionRepository</span>
+<span class="fc" id="L279">                .findById(promotionId)</span>
+<span class="pc" id="L280">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Promotion not found&quot;
+                ));
+
+        // 2. Check organizer ownership
+<span class="pc bpc" id="L286" title="1 of 2 branches missed.">        if (!promotion.getOrganizer().getId().equals(organizerId)) {</span>
+
+<span class="nc" id="L288">            throw new ResponseStatusException(</span>
+                    HttpStatus.FORBIDDEN,
+                    &quot;This promotion does not belong to the organizer&quot;
+            );
+        }
+
+        // 3. Check whether promotion is already canceled
+<span class="pc bpc" id="L295" title="1 of 2 branches missed.">        if (promotion.getStatus() == PromotionStatus.CANCELED) {</span>
+
+<span class="nc" id="L297">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;Promotion is already canceled&quot;
+            );
+        }
+
+        // 4. Soft delete
+<span class="fc" id="L304">        promotion.setStatus(PromotionStatus.CANCELED);</span>
+
+        // 5. Save
+<span class="fc" id="L307">        promotionRepository.save(promotion);</span>
+<span class="fc" id="L308">    }</span>
+
+
+    private void validateDiscount(PromotionCreateRequest request) {
+
+<span class="pc bpc" id="L313" title="1 of 2 branches missed.">        if (request.getDiscountType() == DiscountType.PERCENTAGE) {</span>
+
+<span class="fc" id="L315">            if (request.getDiscountValue()</span>
+<span class="fc bfc" id="L316" title="All 2 branches covered.">                    .compareTo(BigDecimal.valueOf(100)) &gt; 0) {</span>
+
+<span class="fc" id="L318">                throw new ResponseStatusException(</span>
+                        HttpStatus.BAD_REQUEST,
+                        &quot;Percentage discount cannot exceed 100%&quot;
+                );
+            }
+        }
+<span class="fc" id="L324">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

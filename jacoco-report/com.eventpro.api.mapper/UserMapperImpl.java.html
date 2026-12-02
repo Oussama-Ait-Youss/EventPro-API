@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserMapperImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.mapper</a> &gt; <span class="el_source">UserMapperImpl.java</span></div><h1>UserMapperImpl.java</h1><pre class="source lang-java linenums">package com.eventpro.api.mapper;
+
+import com.eventpro.api.dto.user.AdminResponse;
+import com.eventpro.api.dto.user.ClientResponse;
+import com.eventpro.api.dto.user.ControlAgentResponse;
+import com.eventpro.api.dto.user.OrganizerResponse;
+import com.eventpro.api.dto.user.UserRegistrationRequest;
+import com.eventpro.api.model.Admin;
+import com.eventpro.api.model.AgentConrol;
+import com.eventpro.api.model.Client;
+import com.eventpro.api.model.Organizer;
+import com.eventpro.api.model.User;
+import javax.annotation.processing.Generated;
+import org.springframework.stereotype.Component;
+
+@Generated(
+    value = &quot;org.mapstruct.ap.MappingProcessor&quot;,
+    date = &quot;2026-12-02T10:03:57+0000&quot;,
+    comments = &quot;version: 1.6.3, compiler: javac, environment: Java 21.0.13 (Eclipse Adoptium)&quot;
+)
+@Component
+<span class="nc" id="L22">public class UserMapperImpl implements UserMapper {</span>
+
+    @Override
+    public Client toClient(UserRegistrationRequest request) {
+<span class="nc bnc" id="L26" title="All 2 branches missed.">        if ( request == null ) {</span>
+<span class="nc" id="L27">            return null;</span>
+        }
+
+<span class="nc" id="L30">        Client client = new Client();</span>
+
+<span class="nc" id="L32">        client.setRole( request.getUserType() );</span>
+<span class="nc" id="L33">        client.setName( request.getName() );</span>
+<span class="nc" id="L34">        client.setEmail( request.getEmail() );</span>
+<span class="nc" id="L35">        client.setPassword( request.getPassword() );</span>
+<span class="nc" id="L36">        client.setPhone( request.getPhone() );</span>
+
+<span class="nc" id="L38">        client.setActive( true );</span>
+
+<span class="nc" id="L40">        return client;</span>
+    }
+
+    @Override
+    public Organizer toOrganizer(UserRegistrationRequest request) {
+<span class="nc bnc" id="L45" title="All 2 branches missed.">        if ( request == null ) {</span>
+<span class="nc" id="L46">            return null;</span>
+        }
+
+<span class="nc" id="L49">        Organizer organizer = new Organizer();</span>
+
+<span class="nc" id="L51">        organizer.setRole( request.getUserType() );</span>
+<span class="nc" id="L52">        organizer.setName( request.getName() );</span>
+<span class="nc" id="L53">        organizer.setEmail( request.getEmail() );</span>
+<span class="nc" id="L54">        organizer.setPassword( request.getPassword() );</span>
+<span class="nc" id="L55">        organizer.setOrganisationName( request.getOrganisationName() );</span>
+
+<span class="nc" id="L57">        organizer.setActive( true );</span>
+
+<span class="nc" id="L59">        return organizer;</span>
+    }
+
+    @Override
+    public Admin toAdmin(UserRegistrationRequest request) {
+<span class="nc bnc" id="L64" title="All 2 branches missed.">        if ( request == null ) {</span>
+<span class="nc" id="L65">            return null;</span>
+        }
+
+<span class="nc" id="L68">        Admin admin = new Admin();</span>
+
+<span class="nc" id="L70">        admin.setRole( request.getUserType() );</span>
+<span class="nc" id="L71">        admin.setName( request.getName() );</span>
+<span class="nc" id="L72">        admin.setEmail( request.getEmail() );</span>
+<span class="nc" id="L73">        admin.setPassword( request.getPassword() );</span>
+
+<span class="nc" id="L75">        admin.setActive( true );</span>
+
+<span class="nc" id="L77">        return admin;</span>
+    }
+
+    @Override
+    public AgentConrol toAgentControl(UserRegistrationRequest request) {
+<span class="nc bnc" id="L82" title="All 2 branches missed.">        if ( request == null ) {</span>
+<span class="nc" id="L83">            return null;</span>
+        }
+
+<span class="nc" id="L86">        AgentConrol agentConrol = new AgentConrol();</span>
+
+<span class="nc" id="L88">        agentConrol.setRole( request.getUserType() );</span>
+<span class="nc" id="L89">        agentConrol.setName( request.getName() );</span>
+<span class="nc" id="L90">        agentConrol.setEmail( request.getEmail() );</span>
+<span class="nc" id="L91">        agentConrol.setPassword( request.getPassword() );</span>
+
+<span class="nc" id="L93">        agentConrol.setActive( true );</span>
+
+<span class="nc" id="L95">        return agentConrol;</span>
+    }
+
+    @Override
+    public void updateUser(UserRegistrationRequest request, User user) {
+<span class="nc bnc" id="L100" title="All 2 branches missed.">        if ( request == null ) {</span>
+<span class="nc" id="L101">            return;</span>
+        }
+
+<span class="nc" id="L104">        user.setRole( request.getUserType() );</span>
+<span class="nc" id="L105">        user.setName( request.getName() );</span>
+<span class="nc" id="L106">        user.setEmail( request.getEmail() );</span>
+<span class="nc" id="L107">        user.setPassword( request.getPassword() );</span>
+<span class="nc" id="L108">    }</span>
+
+    @Override
+    public AdminResponse toAdminResponse(Admin user) {
+<span class="nc bnc" id="L112" title="All 2 branches missed.">        if ( user == null ) {</span>
+<span class="nc" id="L113">            return null;</span>
+        }
+
+<span class="nc" id="L116">        AdminResponse adminResponse = new AdminResponse();</span>
+
+<span class="nc" id="L118">        adminResponse.setUserType( user.getRole() );</span>
+<span class="nc" id="L119">        adminResponse.setId( user.getId() );</span>
+<span class="nc" id="L120">        adminResponse.setName( user.getName() );</span>
+<span class="nc" id="L121">        adminResponse.setEmail( user.getEmail() );</span>
+
+<span class="nc" id="L123">        return adminResponse;</span>
+    }
+
+    @Override
+    public OrganizerResponse toOrganizerResponse(Organizer user) {
+<span class="nc bnc" id="L128" title="All 2 branches missed.">        if ( user == null ) {</span>
+<span class="nc" id="L129">            return null;</span>
+        }
+
+<span class="nc" id="L132">        OrganizerResponse organizerResponse = new OrganizerResponse();</span>
+
+<span class="nc" id="L134">        organizerResponse.setUserType( user.getRole() );</span>
+<span class="nc" id="L135">        organizerResponse.setId( user.getId() );</span>
+<span class="nc" id="L136">        organizerResponse.setName( user.getName() );</span>
+<span class="nc" id="L137">        organizerResponse.setEmail( user.getEmail() );</span>
+<span class="nc" id="L138">        organizerResponse.setOrganisationName( user.getOrganisationName() );</span>
+
+<span class="nc" id="L140">        return organizerResponse;</span>
+    }
+
+    @Override
+    public ClientResponse toClientResponse(Client user) {
+<span class="nc bnc" id="L145" title="All 2 branches missed.">        if ( user == null ) {</span>
+<span class="nc" id="L146">            return null;</span>
+        }
+
+<span class="nc" id="L149">        ClientResponse clientResponse = new ClientResponse();</span>
+
+<span class="nc" id="L151">        clientResponse.setUserType( user.getRole() );</span>
+<span class="nc" id="L152">        clientResponse.setId( user.getId() );</span>
+<span class="nc" id="L153">        clientResponse.setName( user.getName() );</span>
+<span class="nc" id="L154">        clientResponse.setEmail( user.getEmail() );</span>
+
+<span class="nc" id="L156">        return clientResponse;</span>
+    }
+
+    @Override
+    public ControlAgentResponse toControlAgentResponse(AgentConrol user) {
+<span class="nc bnc" id="L161" title="All 2 branches missed.">        if ( user == null ) {</span>
+<span class="nc" id="L162">            return null;</span>
+        }
+
+<span class="nc" id="L165">        ControlAgentResponse controlAgentResponse = new ControlAgentResponse();</span>
+
+<span class="nc" id="L167">        controlAgentResponse.setUserType( user.getRole() );</span>
+<span class="nc" id="L168">        controlAgentResponse.setId( user.getId() );</span>
+<span class="nc" id="L169">        controlAgentResponse.setName( user.getName() );</span>
+<span class="nc" id="L170">        controlAgentResponse.setEmail( user.getEmail() );</span>
+
+<span class="nc" id="L172">        return controlAgentResponse;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

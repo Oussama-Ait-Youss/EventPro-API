@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GlobalExceptionHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.exception</a> &gt; <span class="el_source">GlobalExceptionHandler.java</span></div><h1>GlobalExceptionHandler.java</h1><pre class="source lang-java linenums">package com.eventpro.api.exception;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import org.springframework.dao.DataIntegrityViolationException;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+
+import org.springframework.validation.FieldError;
+
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@RestControllerAdvice
+<span class="nc" id="L30">public class GlobalExceptionHandler {</span>
+
+<span class="nc" id="L32">    private static final Logger log =</span>
+<span class="nc" id="L33">            LoggerFactory.getLogger(GlobalExceptionHandler.class);</span>
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleValidation(
+            MethodArgumentNotValidException ex,
+            HttpServletRequest request) {
+
+<span class="nc" id="L40">        Map&lt;String, String&gt; errors = new LinkedHashMap&lt;&gt;();</span>
+
+<span class="nc bnc" id="L42" title="All 2 branches missed.">        for (FieldError error : ex.getBindingResult().getFieldErrors()) {</span>
+<span class="nc" id="L43">            errors.put(</span>
+<span class="nc" id="L44">                    error.getField(),</span>
+<span class="nc" id="L45">                    error.getDefaultMessage()</span>
+            );
+<span class="nc" id="L47">        }</span>
+
+<span class="nc" id="L49">        Map&lt;String, Object&gt; body = buildError(</span>
+                HttpStatus.BAD_REQUEST,
+                &quot;Validation failed&quot;,
+<span class="nc" id="L52">                request.getRequestURI()</span>
+        );
+
+<span class="nc" id="L55">        body.put(&quot;validationErrors&quot;, errors);</span>
+
+<span class="nc" id="L57">        return ResponseEntity.badRequest().body(body);</span>
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleResponseStatus(
+            ResponseStatusException ex,
+            HttpServletRequest request) {
+
+<span class="nc" id="L65">        HttpStatusCode status = ex.getStatusCode();</span>
+
+<span class="nc" id="L67">        return ResponseEntity</span>
+<span class="nc" id="L68">                .status(status)</span>
+<span class="nc" id="L69">                .body(buildError(</span>
+                        status,
+<span class="nc bnc" id="L71" title="All 2 branches missed.">                        ex.getReason() != null</span>
+<span class="nc" id="L72">                                ? ex.getReason()</span>
+<span class="nc" id="L73">                                : &quot;Request failed&quot;,</span>
+<span class="nc" id="L74">                        request.getRequestURI()</span>
+                ));
+    }
+
+    @ExceptionHandler(EmailAlreadyExistsException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleEmailExists(
+            EmailAlreadyExistsException ex,
+            HttpServletRequest request) {
+
+<span class="nc" id="L83">        return ResponseEntity</span>
+<span class="nc" id="L84">                .status(HttpStatus.CONFLICT)</span>
+<span class="nc" id="L85">                .body(buildError(</span>
+                        HttpStatus.CONFLICT,
+<span class="nc" id="L87">                        ex.getMessage(),</span>
+<span class="nc" id="L88">                        request.getRequestURI()</span>
+                ));
+    }
+
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleDatabaseError(
+            DataIntegrityViolationException ex,
+            HttpServletRequest request) {
+
+<span class="nc" id="L98">        log.error(&quot;Database integrity error&quot;, ex);</span>
+
+<span class="nc" id="L100">        return ResponseEntity</span>
+<span class="nc" id="L101">                .status(HttpStatus.CONFLICT)</span>
+<span class="nc" id="L102">                .body(buildError(</span>
+                        HttpStatus.CONFLICT,
+                        &quot;Database constraint violation. Check server logs.&quot;,
+<span class="nc" id="L105">                        request.getRequestURI()</span>
+                ));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleInvalidJson(
+            HttpMessageNotReadableException ex,
+            HttpServletRequest request) {
+
+<span class="nc" id="L114">        log.warn(&quot;Invalid request body: {}&quot;, ex.getMessage());</span>
+
+<span class="nc" id="L116">        return ResponseEntity</span>
+<span class="nc" id="L117">                .badRequest()</span>
+<span class="nc" id="L118">                .body(buildError(</span>
+                        HttpStatus.BAD_REQUEST,
+                        &quot;Invalid JSON body or field type.&quot;,
+<span class="nc" id="L121">                        request.getRequestURI()</span>
+                ));
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleConstraintViolation(
+            ConstraintViolationException ex,
+            HttpServletRequest request) {
+
+<span class="nc" id="L130">        Map&lt;String, Object&gt; body = buildError(</span>
+                HttpStatus.BAD_REQUEST,
+                &quot;Constraint validation failed&quot;,
+<span class="nc" id="L133">                request.getRequestURI()</span>
+        );
+
+<span class="nc" id="L136">        Map&lt;String, String&gt; errors = new LinkedHashMap&lt;&gt;();</span>
+
+<span class="nc" id="L138">        ex.getConstraintViolations().forEach(violation -&gt;</span>
+<span class="nc" id="L139">                errors.put(</span>
+<span class="nc" id="L140">                        violation.getPropertyPath().toString(),</span>
+<span class="nc" id="L141">                        violation.getMessage()</span>
+                )
+        );
+
+<span class="nc" id="L145">        body.put(&quot;validationErrors&quot;, errors);</span>
+
+<span class="nc" id="L147">        return ResponseEntity.badRequest().body(body);</span>
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex,
+            HttpServletRequest request) {
+
+<span class="nc" id="L155">        return ResponseEntity</span>
+<span class="nc" id="L156">                .badRequest()</span>
+<span class="nc" id="L157">                .body(buildError(</span>
+                        HttpStatus.BAD_REQUEST,
+<span class="nc" id="L159">                        &quot;Invalid parameter: &quot; + ex.getName(),</span>
+<span class="nc" id="L160">                        request.getRequestURI()</span>
+                ));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; handleUnexpected(
+            Exception ex,
+            HttpServletRequest request) {
+
+        // Print the full exception in IntelliJ
+<span class="nc" id="L170">        log.error(&quot;Unexpected error at {}&quot;, request.getRequestURI(), ex);</span>
+
+<span class="nc" id="L172">        Map&lt;String, Object&gt; body = buildError(</span>
+                HttpStatus.INTERNAL_SERVER_ERROR,
+<span class="nc bnc" id="L174" title="All 2 branches missed.">                ex.getMessage() != null</span>
+<span class="nc" id="L175">                        ? ex.getMessage()</span>
+<span class="nc" id="L176">                        : &quot;Unknown server error&quot;,</span>
+<span class="nc" id="L177">                request.getRequestURI()</span>
+        );
+
+        // Show the exception class
+<span class="nc" id="L181">        body.put(&quot;exception&quot;, ex.getClass().getName());</span>
+
+        // Show the root cause
+<span class="nc" id="L184">        Throwable rootCause = ex;</span>
+
+<span class="nc bnc" id="L186" title="All 2 branches missed.">        while (rootCause.getCause() != null) {</span>
+<span class="nc" id="L187">            rootCause = rootCause.getCause();</span>
+        }
+
+<span class="nc" id="L190">        body.put(&quot;rootCause&quot;, rootCause.getMessage());</span>
+
+<span class="nc" id="L192">        return ResponseEntity</span>
+<span class="nc" id="L193">                .status(HttpStatus.INTERNAL_SERVER_ERROR)</span>
+<span class="nc" id="L194">                .body(body);</span>
+    }
+
+    private Map&lt;String, Object&gt; buildError(
+            HttpStatusCode status,
+            String message,
+            String path) {
+
+<span class="nc" id="L202">        Map&lt;String, Object&gt; body = new LinkedHashMap&lt;&gt;();</span>
+
+<span class="nc" id="L204">        body.put(&quot;timestamp&quot;, LocalDateTime.now().toString());</span>
+<span class="nc" id="L205">        body.put(&quot;status&quot;, status.value());</span>
+
+<span class="nc" id="L207">        HttpStatus httpStatus = HttpStatus.resolve(status.value());</span>
+
+<span class="nc" id="L209">        body.put(</span>
+                &quot;error&quot;,
+<span class="nc bnc" id="L211" title="All 2 branches missed.">                httpStatus != null</span>
+<span class="nc" id="L212">                        ? httpStatus.getReasonPhrase()</span>
+<span class="nc" id="L213">                        : &quot;HTTP Error&quot;</span>
+        );
+
+<span class="nc" id="L216">        body.put(&quot;message&quot;, message);</span>
+<span class="nc" id="L217">        body.put(&quot;path&quot;, path);</span>
+
+<span class="nc" id="L219">        return body;</span>
+    }
+
+
+    //=============================================================
+    //Mise en situation 1 : Requête JPQL, Exception &amp; Controller
+    //=============================================================
+
+    @ExceptionHandler(AucuneReservationTrouveeException.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; AucunResevration(
+            AucuneReservationTrouveeException ex,
+            HttpServletRequest request) {
+
+<span class="nc" id="L232">        return ResponseEntity</span>
+<span class="nc" id="L233">                .status(HttpStatus.NOT_FOUND)</span>
+<span class="nc" id="L234">                .body(buildError(</span>
+                        HttpStatus.NOT_FOUND,
+<span class="nc" id="L236">                        ex.getMessage(),</span>
+<span class="nc" id="L237">                        request.getRequestURI()</span>
+                ));
+    }
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PromotionMapperImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">EventPro API</a> &gt; <a href="index.source.html" class="el_package">com.eventpro.api.mapper</a> &gt; <span class="el_source">PromotionMapperImpl.java</span></div><h1>PromotionMapperImpl.java</h1><pre class="source lang-java linenums">package com.eventpro.api.mapper;
+
+import com.eventpro.api.dto.promotion.PromotionCreateRequest;
+import com.eventpro.api.dto.promotion.PromotionResponse;
+import com.eventpro.api.dto.promotion.PromotionUpdateRequest;
+import com.eventpro.api.model.Event;
+import com.eventpro.api.model.Organizer;
+import com.eventpro.api.model.Promotion;
+import javax.annotation.processing.Generated;
+import org.springframework.stereotype.Component;
+
+@Generated(
+    value = &quot;org.mapstruct.ap.MappingProcessor&quot;,
+    date = &quot;2026-12-02T10:03:57+0000&quot;,
+    comments = &quot;version: 1.6.3, compiler: javac, environment: Java 21.0.13 (Eclipse Adoptium)&quot;
+)
+@Component
+<span class="nc" id="L18">public class PromotionMapperImpl implements PromotionMapper {</span>
+
+    @Override
+    public void updateEntityFromDto(PromotionUpdateRequest request, Promotion promotion) {
+<span class="nc bnc" id="L22" title="All 2 branches missed.">        if ( request == null ) {</span>
+<span class="nc" id="L23">            return;</span>
+        }
+
+<span class="nc" id="L26">        promotion.setCode( request.getCode() );</span>
+<span class="nc" id="L27">        promotion.setDiscountType( request.getDiscountType() );</span>
+<span class="nc" id="L28">        promotion.setDiscountValue( request.getDiscountValue() );</span>
+<span class="nc" id="L29">        promotion.setStartDate( request.getStartDate() );</span>
+<span class="nc" id="L30">        promotion.setEndDate( request.getEndDate() );</span>
+<span class="nc" id="L31">        promotion.setUsageLimit( request.getUsageLimit() );</span>
+<span class="nc" id="L32">    }</span>
+
+    @Override
+    public Promotion toEntity(PromotionCreateRequest request) {
+<span class="nc bnc" id="L36" title="All 2 branches missed.">        if ( request == null ) {</span>
+<span class="nc" id="L37">            return null;</span>
+        }
+
+<span class="nc" id="L40">        Promotion promotion = new Promotion();</span>
+
+<span class="nc" id="L42">        promotion.setId( request.getId() );</span>
+<span class="nc" id="L43">        promotion.setCode( request.getCode() );</span>
+<span class="nc" id="L44">        promotion.setDiscountType( request.getDiscountType() );</span>
+<span class="nc" id="L45">        promotion.setDiscountValue( request.getDiscountValue() );</span>
+<span class="nc" id="L46">        promotion.setStartDate( request.getStartDate() );</span>
+<span class="nc" id="L47">        promotion.setEndDate( request.getEndDate() );</span>
+<span class="nc" id="L48">        promotion.setUsageLimit( request.getUsageLimit() );</span>
+
+<span class="nc" id="L50">        return promotion;</span>
+    }
+
+    @Override
+    public PromotionResponse toResponse(Promotion promotion) {
+<span class="nc bnc" id="L55" title="All 2 branches missed.">        if ( promotion == null ) {</span>
+<span class="nc" id="L56">            return null;</span>
+        }
+
+<span class="nc" id="L59">        PromotionResponse promotionResponse = new PromotionResponse();</span>
+
+<span class="nc" id="L61">        promotionResponse.setEventId( promotionEventId( promotion ) );</span>
+<span class="nc" id="L62">        promotionResponse.setOrganizerId( promotionOrganizerId( promotion ) );</span>
+<span class="nc" id="L63">        promotionResponse.setId( promotion.getId() );</span>
+<span class="nc" id="L64">        promotionResponse.setCode( promotion.getCode() );</span>
+<span class="nc" id="L65">        promotionResponse.setDiscountType( promotion.getDiscountType() );</span>
+<span class="nc" id="L66">        promotionResponse.setDiscountValue( promotion.getDiscountValue() );</span>
+<span class="nc" id="L67">        promotionResponse.setStartDate( promotion.getStartDate() );</span>
+<span class="nc" id="L68">        promotionResponse.setEndDate( promotion.getEndDate() );</span>
+<span class="nc" id="L69">        promotionResponse.setStatus( promotion.getStatus() );</span>
+<span class="nc" id="L70">        promotionResponse.setUsageLimit( promotion.getUsageLimit() );</span>
+<span class="nc" id="L71">        promotionResponse.setUsageCount( promotion.getUsageCount() );</span>
+
+<span class="nc" id="L73">        return promotionResponse;</span>
+    }
+
+    private Long promotionEventId(Promotion promotion) {
+<span class="nc" id="L77">        Event event = promotion.getEvent();</span>
+<span class="nc bnc" id="L78" title="All 2 branches missed.">        if ( event == null ) {</span>
+<span class="nc" id="L79">            return null;</span>
+        }
+<span class="nc" id="L81">        return event.getId();</span>
+    }
+
+    private Long promotionOrganizerId(Promotion promotion) {
+<span class="nc" id="L85">        Organizer organizer = promotion.getOrganizer();</span>
+<span class="nc bnc" id="L86" title="All 2 branches missed.">        if ( organizer == null ) {</span>
+<span class="nc" id="L87">            return null;</span>
+        }
+<span class="nc" id="L89">        return organizer.getId();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

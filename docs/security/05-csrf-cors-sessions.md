@@ -1,0 +1,10 @@
+### 3.4 CSRF et CORS
+CSRF : un navigateur envoie automatiquement un cookie ou des identifiants Basic mémorisés à un serveur ; une page tierce peut tenter de déclencher une action. CsrfFilter vérifie un token pour les méthodes non sûres. Synchronizer Token Pattern : le serveur conserve ou associe un token à la session et compare celui envoyé dans un header/champ non automatiquement joint. En Angular on peut transmettre un token par header selon la configuration serveur. Garder CSRF pour Form Login, cookies et Basic utilisé automatiquement par le navigateur. STATELESS seul ne suffit pas. Le brief désactive CSRF uniquement pour le POC avec clients explicites non navigateurs (Postman/cURL) ; réévaluer avant usage Angular réel.
+
+CORS : la Same-Origin Policy limite la lecture des réponses cross-origin dans un navigateur ; une origine = protocole + hôte + port. Angular localhost:4200 et API localhost:8080 ont des origines différentes. Le navigateur peut envoyer OPTIONS (preflight) avec Origin, Access-Control-Request-Method et Access-Control-Request-Headers. Le serveur répond avec Access-Control-Allow-Origin, -Methods et -Headers. CorsConfigurationSource définit les origines et méthodes autorisées ; CORS doit intervenir avant les vérifications d'authentification du preflight. CORS ne protège pas contre les appels directs ni ne remplace CSRF.
+
+### 3.5 Sessions
+HttpSession conserve des données côté serveur ; JSESSIONID identifie la session via un cookie. HttpOnly limite l'accès JavaScript, Secure impose HTTPS, SameSite limite certains envois cross-site. Après login, Spring Security peut changer l'identifiant (changeSessionId) pour prévenir la fixation de session. Remember-Me permet de rétablir l'identité via un cookie durable ; logout invalide la session, nettoie le contexte et les mécanismes remember-me configurés. STATEFUL : identité conservée côté serveur entre les requêtes. STATELESS : Spring Security ne crée ni n'utilise la session pour récupérer le contexte ; chaque requête s'authentifie. L'application elle-même peut néanmoins créer une session si son code le demande.
+
+
+Sources : voir README.md.

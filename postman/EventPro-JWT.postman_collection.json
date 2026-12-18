@@ -1,0 +1,48 @@
+{
+  "info": {
+    "name": "EventPro JWT",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "baseUrl", "value": "http://localhost:8080"},
+    {"key": "clientAAccessToken", "value": ""},
+    {"key": "clientARefreshToken", "value": ""},
+    {"key": "clientBAccessToken", "value": ""},
+    {"key": "clientBRefreshToken", "value": ""},
+    {"key": "organizerAAccessToken", "value": ""},
+    {"key": "organizerARefreshToken", "value": ""},
+    {"key": "organizerBAccessToken", "value": ""},
+    {"key": "organizerBRefreshToken", "value": ""},
+    {"key": "adminAccessToken", "value": ""},
+    {"key": "agentAccessToken", "value": ""},
+    {"key": "eventId", "value": ""},
+    {"key": "reservationId", "value": ""},
+    {"key": "ticketId", "value": ""},
+    {"key": "oldRefreshToken", "value": ""}
+  ],
+  "item": [
+    {
+      "name": "Public endpoints",
+      "item": [
+        {"name":"Published events","request":{"method":"GET","url":"{{baseUrl}}/api/events"},"response":[]}
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {"name":"Register CLIENT","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"name\":\"Client A\",\"email\":\"client-a@example.com\",\"password\":\"Client@123\",\"userType\":\"CLIENT\",\"phone\":\"0600000000\"}"},"url":"{{baseUrl}}/api/auth/register"},"response":[]},
+        {"name":"Login CLIENT","event":[{"listen":"test","script":{"exec":["const body=pm.response.json(); pm.collectionVariables.set('clientAAccessToken', body.accessToken); pm.collectionVariables.set('clientARefreshToken', body.refreshToken);"],"type":"text/javascript"}}],"request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"email\":\"client-a@example.com\",\"password\":\"Client@123\"}"},"url":"{{baseUrl}}/api/auth/login"},"response":[]},
+        {"name":"Me","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{clientAAccessToken}}"}],"url":"{{baseUrl}}/api/auth/me"},"response":[]},
+        {"name":"Refresh","event":[{"listen":"test","script":{"exec":["const body=pm.response.json(); pm.collectionVariables.set('oldRefreshToken', pm.collectionVariables.get('clientARefreshToken')); pm.collectionVariables.set('clientAAccessToken', body.accessToken); pm.collectionVariables.set('clientARefreshToken', body.refreshToken);"],"type":"text/javascript"}}],"request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"refreshToken\":\"{{clientARefreshToken}}\"}"},"url":"{{baseUrl}}/api/auth/refresh"},"response":[]},
+        {"name":"Logout","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"refreshToken\":\"{{clientARefreshToken}}\"}"},"url":"{{baseUrl}}/api/auth/logout"},"response":[]}
+      ]
+    },
+    {
+      "name": "Anti-IDOR",
+      "item": [
+        {"name":"Consult reservation","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{clientAAccessToken}}"}],"url":"{{baseUrl}}/api/clients/1/reservations/{{reservationId}}"},"response":[]},
+        {"name":"Cancel reservation","request":{"method":"PATCH","header":[{"key":"Authorization","value":"Bearer {{clientAAccessToken}}"}],"url":"{{baseUrl}}/api/clients/1/reservations/{{reservationId}}/cancel"},"response":[]}
+      ]
+    }
+  ]
+}

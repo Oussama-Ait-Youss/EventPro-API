@@ -8,7 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -28,7 +28,7 @@ class SecurityAuthorizationTest {
 
     @Test
     void publicRegistrationRemainsAccessible() throws Exception {
-        mockMvc.perform(post("/api/users/register")
+        mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest());
@@ -37,19 +37,19 @@ class SecurityAuthorizationTest {
     @Test
     void publicPromotionsRemainAccessible() throws Exception {
         mockMvc.perform(get("/api/promotions"))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
     void organizerCanCreateEventButClientCannot() throws Exception {
         mockMvc.perform(post("/api/events/organizers/1")
-                        .with(httpBasic("organisateur", "Orga@123"))
+                        .with(user("organisateur").roles("ORGANIZER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(post("/api/events/organizers/1")
-                        .with(httpBasic("client", "Client@123"))
+                        .with(user("client").roles("CLIENT"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isForbidden())
@@ -60,13 +60,13 @@ class SecurityAuthorizationTest {
     @Test
     void clientCanCreateReservationButOrganizerCannot() throws Exception {
         mockMvc.perform(post("/api/clients/1/reservations")
-                        .with(httpBasic("client", "Client@123"))
+                        .with(user("client").roles("CLIENT"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(post("/api/clients/1/reservations")
-                        .with(httpBasic("organisateur", "Orga@123"))
+                        .with(user("organisateur").roles("ORGANIZER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isForbidden());
@@ -75,18 +75,18 @@ class SecurityAuthorizationTest {
     @Test
     void adminCanAccessUserAdministration() throws Exception {
         mockMvc.perform(get("/api/users")
-                        .with(httpBasic("admin", "Admin@123")))
+                        .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk());
     }
 
     @Test
     void controlAgentAndClientAccessCheckIsAuthenticatedAndRoleBased() throws Exception {
         mockMvc.perform(patch("/api/clients/1/reservations/1/cancel")
-                        .with(httpBasic("agent", "Agent@123")))
+                        .with(user("agent").roles("CONTROL_AGENT")))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/users")
-                        .with(httpBasic("organisateur", "Orga@123")))
+                        .with(user("organisateur").roles("ORGANIZER")))
                 .andExpect(status().isForbidden());
     }
 

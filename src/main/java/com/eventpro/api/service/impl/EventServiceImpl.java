@@ -26,6 +26,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 @Service
 public class EventServiceImpl implements EventService {
@@ -66,6 +68,14 @@ public class EventServiceImpl implements EventService {
                         HttpStatus.NOT_FOUND,
                         "Organizer not found"
                 ));
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean admin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+        if (authentication != null && authentication.isAuthenticated()
+                && !admin && !organizer.getEmail().equalsIgnoreCase(authentication.getName())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Cannot create an event for another organizer");
+        }
 
         // 3. Convert DTO to Event entity
         Event event = eventMapper.toEntity(request);
@@ -156,6 +166,14 @@ public class EventServiceImpl implements EventService {
                 .orElseThrow(() ->
                         new EventNotFoundException("Event not found")
                 );
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean admin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+        if (authentication != null && authentication.isAuthenticated()
+                && !admin && !event.getOrganizer().getEmail().equalsIgnoreCase(authentication.getName())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "This event does not belong to the authenticated organizer");
+        }
 
         // 2. Check ownership
         if (!event.getOrganizer().getId().equals(organizerId)) {

@@ -69,8 +69,8 @@ class GlobalExceptionHandlerTest {
     void shouldHandleUnexpectedErrorsWithoutGenericNullMessage() {
         var response = handler.handleUnexpected(new RuntimeException("Boom"), request);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
-        assertThat(response.getBody()).containsEntry("exception", RuntimeException.class.getName());
-        assertThat(response.getBody()).containsEntry("rootCause", "Boom");
+        assertThat(response.getBody()).containsEntry("message", "An internal server error occurred");
+        assertThat(response.getBody()).doesNotContainKeys("exception", "rootCause");
     }
 
     @Test

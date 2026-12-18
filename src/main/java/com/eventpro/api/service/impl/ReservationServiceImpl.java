@@ -30,6 +30,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 @Service
 public class ReservationServiceImpl implements ReservationService {
@@ -114,6 +116,14 @@ public class ReservationServiceImpl implements ReservationService {
                         HttpStatus.NOT_FOUND,
                         "Client not found"
                 ));
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean admin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+        if (authentication != null && authentication.isAuthenticated()
+                && !admin && !client.getEmail().equalsIgnoreCase(authentication.getName())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Cannot create a reservation for another client");
+        }
 
         // 3. Find the event.
         Event event = eventRepository.findById(request.getEventId())
@@ -359,6 +369,14 @@ public class ReservationServiceImpl implements ReservationService {
                     "This reservation does not belong to this client"
             );
         }
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean admin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+        if (authentication != null && authentication.isAuthenticated()
+                && !admin && !reservation.getClient().getEmail().equalsIgnoreCase(authentication.getName())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "This reservation does not belong to the authenticated client");
+        }
 
         return reservationMapper.toResponse(reservation);
     }
@@ -371,6 +389,16 @@ public class ReservationServiceImpl implements ReservationService {
                     HttpStatus.NOT_FOUND,
                     "Client not found"
             );
+        }
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean admin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+        if (authentication != null && authentication.isAuthenticated()) {
+            Client client = clientRepository.findById(clientId).orElseThrow();
+            if (!admin && !client.getEmail().equalsIgnoreCase(authentication.getName())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Reservations do not belong to the authenticated client");
+            }
         }
 
         return reservationRepository.findByClient_Id(clientId)
@@ -397,6 +425,14 @@ public class ReservationServiceImpl implements ReservationService {
                     HttpStatus.FORBIDDEN,
                     "Reservation does not belong to this client"
             );
+        }
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean admin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+        if (authentication != null && authentication.isAuthenticated()
+                && !admin && !reservation.getClient().getEmail().equalsIgnoreCase(authentication.getName())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Reservation does not belong to the authenticated client");
         }
 
         if (reservation.getStatus() != ReservationStatus.PENDING) {

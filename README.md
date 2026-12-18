@@ -297,6 +297,44 @@ Cas importants à couvrir :
 
 ## Points de contrôle avant livraison
 
+## JWT authentication setup
+
+EventPro requires the following environment variables:
+
+```text
+JWT_SECRET=<Base64 encoding of at least 32 random bytes>
+JWT_ACCESS_EXPIRATION_MS=900000
+JWT_REFRESH_EXPIRATION_MS=604800000
+```
+
+Generate a test/development secret with an appropriate local tool, for example:
+
+```powershell
+$bytes = New-Object byte[] 32
+[Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+[Convert]::ToBase64String($bytes)
+```
+
+Never commit the generated value. Spring Boot does not load `.env` automatically; load `.env` explicitly in the shell or IDE. Use `.env.example` only as a template.
+
+```powershell
+$env:JWT_SECRET="<base64-secret>"
+./mvnw.cmd spring-boot:run
+```
+
+The application exposes `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, and `GET /api/auth/me`. Send access tokens with `Authorization: Bearer <token>`.
+
+In production, activate `prod`, externalize PostgreSQL credentials and JWT configuration, disable Swagger/H2 console, and keep `ddl-auto=validate`.
+
+## JWT tests and Postman
+
+```powershell
+./mvnw.cmd clean test
+./mvnw.cmd clean verify
+```
+
+Import `postman/EventPro-JWT.postman_collection.json` and follow `docs/security/jwt/06-postman-testing-guide.md`.
+
 - [ ] Vérifier les versions réelles dans `pom.xml` et les aligner avec les exigences retenues.
 - [ ] Vérifier que les réservations expirent et libèrent effectivement le stock.
 - [ ] Vérifier les verrous pessimistes et la résistance aux réservations concurrentes.

@@ -5,13 +5,19 @@ import com.eventpro.api.security.RestAuthenticationEntryPoint;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
+import com.eventpro.api.security.JwtAuthenticationFilter;
+import com.eventpro.api.security.CustomUserDetailsService;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -28,65 +34,71 @@ public class SecurityConfig {
     }
 
     @Bean
+    public AuthenticationProvider authenticationProvider(
+            CustomUserDetailsService userDetailsService,
+            PasswordEncoder passwordEncoder) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);
+        return provider;
+    }
+
+    @Bean
+    public AuthenticationManager authenticationManager(
+            AuthenticationConfiguration configuration) throws Exception {
+        return configuration.getAuthenticationManager();
+    }
+
+    @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             RestAuthenticationEntryPoint authenticationEntryPoint,
-            RestAccessDeniedHandler accessDeniedHandler) throws Exception {
+            RestAccessDeniedHandler accessDeniedHandler,
+            JwtAuthenticationFilter jwtAuthenticationFilter) throws Exception {
 
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                // Disabled only for this stateless HTTP Basic API POC with non-browser API clients.
-                // Stateless authentication does not prevent CSRF; browser-based Basic Auth would require reconsideration.
+                // The API uses bearer headers and no browser authentication cookies, so CSRF is disabled.
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
                 .formLogin(form -> form.disable())
                 .rememberMe(remember -> remember.disable())
-                .httpBasic(basic -> basic
-                        .realmName("EventPro")
-                        .authenticationEntryPoint(authenticationEntryPoint))
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers("/api/auth/register", "/api/auth/login",
+                                "/api/auth/refresh", "/api/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/events",
-                                "/api/promotions",
                                 "/home",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**",
                                 "/swagger-resources/**",
                                 "/webjars/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/users/register").permitAll()
-
+                        .requestMatchers("/api/auth/me").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/events/organizers/**",
+                                "/api/promotions/organizers/**",
                                 "/api/events/*/ticket-categories",
-                                "/api/ticket-categories",
+                                "/api/ticket-categories")
+                        .hasAnyRole("ORGANIZER", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/events/organizers/**",
                                 "/api/promotions/organizers/**")
-                        .hasRole("ORGANIZER")
-                        .requestMatchers(HttpMethod.PUT,
-                                "/api/events/organizers/**",
-                                "/api/promotions/organizers/**")
-                        .hasRole("ORGANIZER")
-                        .requestMatchers(HttpMethod.DELETE,
-                                "/api/promotions/**")
-                        .hasRole("ORGANIZER")
-
-                        .requestMatchers("/api/clients/*/reservations/**",
-                                "/api/payments/**")
-                        .hasRole("CLIENT")
+                        .hasAnyRole("ORGANIZER", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/promotions/**")
+                        .hasAnyRole("ORGANIZER", "ADMIN")
+                        .requestMatchers("/api/clients/*/reservations/**", "/api/payments/**")
+                        .hasAnyRole("CLIENT", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/payments/*/refunds")
-                        .hasRole("CLIENT")
-                        .requestMatchers(HttpMethod.GET, "/api/payments/*/refunds")
-                        .hasRole("CLIENT")
-                        .requestMatchers(HttpMethod.POST,
-                                "/api/refunds/*/approve",
-                                "/api/refunds/*/reject")
+                        .hasAnyRole("CLIENT", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/promotions")
+                        .authenticated()
+                        .requestMatchers("/api/refunds/*/approve", "/api/refunds/*/reject")
                         .hasRole("ADMIN")
-
                         .requestMatchers("/api/users/**").hasRole("ADMIN")
                         .anyRequest().authenticated());
 

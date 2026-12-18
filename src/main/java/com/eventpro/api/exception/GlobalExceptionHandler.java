@@ -171,23 +171,9 @@ public class GlobalExceptionHandler {
 
         Map<String, Object> body = buildError(
                 HttpStatus.INTERNAL_SERVER_ERROR,
-                ex.getMessage() != null
-                        ? ex.getMessage()
-                        : "Unknown server error",
+                "An internal server error occurred",
                 request.getRequestURI()
         );
-
-        // Show the exception class
-        body.put("exception", ex.getClass().getName());
-
-        // Show the root cause
-        Throwable rootCause = ex;
-
-        while (rootCause.getCause() != null) {
-            rootCause = rootCause.getCause();
-        }
-
-        body.put("rootCause", rootCause.getMessage());
 
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)

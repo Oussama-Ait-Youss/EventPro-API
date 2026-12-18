@@ -14,6 +14,7 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.sql.ast.tree.expression.Over;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -27,6 +28,7 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final UserMapper userMapper;
+    private final PasswordEncoder passwordEncoder;
 
 
 
@@ -41,6 +43,9 @@ public class UserServiceImpl implements UserService {
 
         // Map the request to the correct entity subtype.
         User user = userMapper.toNewUser(request);
+        if (passwordEncoder != null) {
+            user.setPassword(passwordEncoder.encode(request.getPassword()));
+        }
 
         // Save the entity.
         User savedUser = userRepository.save(user);

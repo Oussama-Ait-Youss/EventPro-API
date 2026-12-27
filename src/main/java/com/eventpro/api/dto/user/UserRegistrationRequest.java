@@ -25,11 +25,6 @@ public class UserRegistrationRequest {
     @NotNull (message = "user type is required")
     private UserType userType;
 
-    @NotBlank (message = "password is required")
-    private String password;
-
-
-
     private String organisationName;
     private String phone;
 

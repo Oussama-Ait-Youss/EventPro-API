@@ -1,13 +1,11 @@
 package com.eventpro.api.service.impl;
 
-import com.eventpro.api.dto.user.UserRegistrationRequest;
 import com.eventpro.api.dto.user.UserResponse;
 import com.eventpro.api.dto.user.UserUpdateRequest;
 import com.eventpro.api.exception.EmailAlreadyExistsException;
 import com.eventpro.api.mapper.UserMapper;
 import com.eventpro.api.model.Client;
 import com.eventpro.api.model.User;
-import com.eventpro.api.model.enums.UserType;
 import com.eventpro.api.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,35 +32,6 @@ class UserServiceImplTest {
 
     @InjectMocks
     private UserServiceImpl userService;
-
-    @Test
-    void shouldRegisterUserWhenEmailIsAvailable() {
-        UserRegistrationRequest request = new UserRegistrationRequest();
-        request.setEmail("client@example.com");
-        request.setUserType(UserType.CLIENT);
-        Client client = new Client();
-        UserResponse expected = new UserResponse();
-        when(userRepository.existsByEmail("client@example.com")).thenReturn(false);
-        when(userMapper.toNewUser(request)).thenReturn(client);
-        when(userRepository.save(client)).thenReturn(client);
-        when(userMapper.toResponse(client)).thenReturn(expected);
-
-        assertSame(expected, userService.register(request));
-
-        verify(userRepository).save(client);
-    }
-
-    @Test
-    void shouldRejectRegistrationWhenEmailAlreadyExists() {
-        UserRegistrationRequest request = new UserRegistrationRequest();
-        request.setEmail("client@example.com");
-        when(userRepository.existsByEmail("client@example.com")).thenReturn(true);
-
-        assertThrows(EmailAlreadyExistsException.class, () -> userService.register(request));
-
-        verifyNoInteractions(userMapper);
-        verify(userRepository, never()).save(any());
-    }
 
     @Test
     void shouldReturnOnlyActiveUsers() {

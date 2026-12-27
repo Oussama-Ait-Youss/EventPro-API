@@ -297,43 +297,30 @@ Cas importants à couvrir :
 
 ## Points de contrôle avant livraison
 
-## JWT authentication setup
+## Authentication architecture
 
-EventPro requires the following environment variables:
+The custom JWT authentication implementation has been removed. EventPro will remain a local domain
+model and will become an OAuth2 Resource Server for Keycloak 26. Keycloak will own login,
+registration, token issuance, refresh, logout and password management.
 
-```text
-JWT_SECRET=<Base64 encoding of at least 32 random bytes>
-JWT_ACCESS_EXPIRATION_MS=900000
-JWT_REFRESH_EXPIRATION_MS=604800000
-```
+The local `User` entity has a nullable, unique `keycloakId` field for the future Keycloak `sub`
+claim mapping. Existing database relationships and ownership checks remain unchanged. Until the
+OAuth2 Resource Server configuration is added, protected endpoints remain stateless and require
+an authenticated Spring Security principal supplied by the future resource-server integration.
 
-Generate a test/development secret with an appropriate local tool, for example:
+The remaining Keycloak integration work is to configure JWT validation and issuer configuration,
+map Keycloak realm/resource roles to Spring authorities, provision or resolve local users by
+`keycloakId`, and add integration tests for 401/403 and Anti-IDOR behavior.
 
-```powershell
-$bytes = New-Object byte[] 32
-[Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
-[Convert]::ToBase64String($bytes)
-```
+In production, activate `prod`, externalize PostgreSQL credentials, disable Swagger/H2 console,
+and keep `ddl-auto=validate`.
 
-Never commit the generated value. Spring Boot does not load `.env` automatically; load `.env` explicitly in the shell or IDE. Use `.env.example` only as a template.
-
-```powershell
-$env:JWT_SECRET="<base64-secret>"
-./mvnw.cmd spring-boot:run
-```
-
-The application exposes `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, and `GET /api/auth/me`. Send access tokens with `Authorization: Bearer <token>`.
-
-In production, activate `prod`, externalize PostgreSQL credentials and JWT configuration, disable Swagger/H2 console, and keep `ddl-auto=validate`.
-
-## JWT tests and Postman
+## Tests
 
 ```powershell
 ./mvnw.cmd clean test
 ./mvnw.cmd clean verify
 ```
-
-Import `postman/EventPro-JWT.postman_collection.json` and follow `docs/security/jwt/06-postman-testing-guide.md`.
 
 - [ ] Vérifier les versions réelles dans `pom.xml` et les aligner avec les exigences retenues.
 - [ ] Vérifier que les réservations expirent et libèrent effectivement le stock.

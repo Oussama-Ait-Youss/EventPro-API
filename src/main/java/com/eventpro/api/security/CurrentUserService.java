@@ -22,7 +22,9 @@ public class CurrentUserService {
         if (authentication == null || !authentication.isAuthenticated()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required");
         }
-        return userRepository.findByEmailIgnoreCase(authentication.getName())
+        String principal = authentication.getName();
+        return userRepository.findByKeycloakId(principal)
+                .or(() -> userRepository.findByEmailIgnoreCase(principal))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated user not found"));
     }
 

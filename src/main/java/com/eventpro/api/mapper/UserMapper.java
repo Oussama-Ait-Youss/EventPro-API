@@ -14,23 +14,27 @@ public interface UserMapper {
     // =========================================
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "keycloakId", ignore = true)
     @Mapping(target = "active", constant = "true")
     @Mapping(target = "role", source = "userType")
     @Mapping(target = "reservationList", ignore = true)
     Client toClient(UserRegistrationRequest request);
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "keycloakId", ignore = true)
     @Mapping(target = "active", constant = "true")
     @Mapping(target = "role", source = "userType")
     @Mapping(target = "eventList", ignore = true)
     Organizer toOrganizer(UserRegistrationRequest request);
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "keycloakId", ignore = true)
     @Mapping(target = "active", constant = "true")
     @Mapping(target = "role", source = "userType")
     Admin toAdmin(UserRegistrationRequest request);
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "keycloakId", ignore = true)
     @Mapping(target = "active", constant = "true")
     @Mapping(target = "role", source = "userType")
 
@@ -42,6 +46,7 @@ public interface UserMapper {
     // =========================================
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "keycloakId", ignore = true)
     @Mapping(target = "active", ignore = true)
     @Mapping(target = "role", source = "userType")
     void updateUser(

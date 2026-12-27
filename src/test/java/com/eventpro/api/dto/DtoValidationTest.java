@@ -22,11 +22,10 @@ class DtoValidationTest {
         UserRegistrationRequest request = new UserRegistrationRequest();
         request.setName(" ");
         request.setEmail("not-an-email");
-        request.setPassword(" ");
         Set<ConstraintViolation<UserRegistrationRequest>> violations = validator.validate(request);
         assertThat(violations).isNotEmpty();
         assertThat(violations).extracting(v -> v.getPropertyPath().toString())
-                .contains("name", "email", "password", "userType");
+                .contains("name", "email", "userType");
     }
 
     @Test

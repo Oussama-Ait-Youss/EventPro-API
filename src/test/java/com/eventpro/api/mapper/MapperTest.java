@@ -123,10 +123,10 @@ class MapperTest {
     }
 
     @Test
-    void shouldMapEachUserSubtypeWithoutPasswordInResponses() {
+    void shouldMapEachUserSubtypeInResponses() {
         UserRegistrationRequest request = new UserRegistrationRequest();
         request.setName("Test"); request.setEmail("test@example.com");
-        request.setPassword("secret"); request.setUserType(UserType.CLIENT);
+        request.setUserType(UserType.CLIENT);
         Client client = userMapper.toClient(request);
         assertThat(client.isActive()).isTrue();
         assertThat(client.getRole()).isEqualTo(UserType.CLIENT);

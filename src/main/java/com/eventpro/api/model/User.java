@@ -32,12 +32,18 @@ public abstract class User {
     private boolean active = true;
 
 
-    @Column (name = "password")
-    private String password;
+    @Column(name = "keycloak_id", unique = true)
+    private String keycloakId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "role")
     private UserType role;
 
-
+    public boolean matchesIdentity(String principal) {
+        if (principal == null) {
+            return false;
+        }
+        return principal.equals(keycloakId)
+                || (keycloakId == null && email != null && email.equalsIgnoreCase(principal));
+    }
 }

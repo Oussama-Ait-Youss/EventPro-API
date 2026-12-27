@@ -27,15 +27,7 @@ class SecurityAuthorizationTest {
     private MockMvc mockMvc;
 
     @Test
-    void publicRegistrationRemainsAccessible() throws Exception {
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void publicPromotionsRemainAccessible() throws Exception {
+    void promotionsRequireAuthentication() throws Exception {
         mockMvc.perform(get("/api/promotions"))
                 .andExpect(status().isUnauthorized());
     }

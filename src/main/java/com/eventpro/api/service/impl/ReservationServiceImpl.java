@@ -373,7 +373,7 @@ public class ReservationServiceImpl implements ReservationService {
         boolean admin = authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
         if (authentication != null && authentication.isAuthenticated()
-                && !admin && !reservation.getClient().getEmail().equalsIgnoreCase(authentication.getName())) {
+                && !admin && !reservation.getClient().matchesIdentity(authentication.getName())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "This reservation does not belong to the authenticated client");
         }
@@ -395,7 +395,7 @@ public class ReservationServiceImpl implements ReservationService {
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
         if (authentication != null && authentication.isAuthenticated()) {
             Client client = clientRepository.findById(clientId).orElseThrow();
-            if (!admin && !client.getEmail().equalsIgnoreCase(authentication.getName())) {
+            if (!admin && !client.matchesIdentity(authentication.getName())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Reservations do not belong to the authenticated client");
             }
@@ -430,7 +430,7 @@ public class ReservationServiceImpl implements ReservationService {
         boolean admin = authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
         if (authentication != null && authentication.isAuthenticated()
-                && !admin && !reservation.getClient().getEmail().equalsIgnoreCase(authentication.getName())) {
+                && !admin && !reservation.getClient().matchesIdentity(authentication.getName())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Reservation does not belong to the authenticated client");
         }

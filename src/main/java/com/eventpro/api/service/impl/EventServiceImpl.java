@@ -170,7 +170,7 @@ public class EventServiceImpl implements EventService {
         boolean admin = authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
         if (authentication != null && authentication.isAuthenticated()
-                && !admin && !event.getOrganizer().getEmail().equalsIgnoreCase(authentication.getName())) {
+                && !admin && !event.getOrganizer().matchesIdentity(authentication.getName())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "This event does not belong to the authenticated organizer");
         }

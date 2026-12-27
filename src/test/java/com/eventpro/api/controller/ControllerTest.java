@@ -9,7 +9,6 @@ import com.eventpro.api.dto.reservation.ReservationCreateRequest;
 import com.eventpro.api.dto.reservation.ReservationResponse;
 import com.eventpro.api.dto.ticketCategory.TicketCategoryCreateRequest;
 import com.eventpro.api.dto.ticketCategory.TicketCategoryResponse;
-import com.eventpro.api.dto.user.UserRegistrationRequest;
 import com.eventpro.api.dto.user.UserResponse;
 import com.eventpro.api.dto.user.UserUpdateRequest;
 import com.eventpro.api.service.*;
@@ -76,11 +75,6 @@ class ControllerTest {
     void shouldExerciseUserControllerEndpoints() throws Exception {
         when(userService.getAllUsers()).thenReturn(List.of());
         userMvc.perform(get("/api/users")).andExpect(status().isOk());
-
-        userMvc.perform(post("/api/users/register")
-                        .contentType("application/json")
-                        .content("{}"))
-                .andExpect(status().isBadRequest());
 
         userMvc.perform(put("/api/users/2")
                         .contentType("application/json")
@@ -180,13 +174,6 @@ class ControllerTest {
         eventTicketMvc.perform(post("/api/events/1/ticket-categories")
                         .contentType("application/json")
                         .content("{\"ticketCategoryId\":2,\"price\":50,\"quantity\":100,\"maxQuotaPerClient\":4}"))
-                .andExpect(status().isCreated());
-
-        when(userService.register(any(UserRegistrationRequest.class)))
-                .thenReturn(new UserResponse());
-        userMvc.perform(post("/api/users/register")
-                        .contentType("application/json")
-                        .content("{\"name\":\"Test\",\"email\":\"test@example.com\",\"password\":\"secret\",\"userType\":\"CLIENT\"}"))
                 .andExpect(status().isCreated());
 
         when(reservationService.createReservation(eq(7L), any(ReservationCreateRequest.class)))

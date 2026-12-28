@@ -1,8 +1,8 @@
 package com.eventpro.api.service;
 
-import com.eventpro.api.dto.user.UserRegistrationRequest;
 import com.eventpro.api.dto.user.UserResponse;
 import com.eventpro.api.dto.user.UserUpdateRequest;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 import java.util.List;
 
@@ -11,6 +11,9 @@ public interface UserService {
     UserResponse updateUser(Long userId, UserUpdateRequest request);
     UserResponse deleteUser(Long userId);
     UserResponse restoreUser(Long userId);
-    UserResponse registerUser(UserRegistrationRequest request);
+    RegistrationResult registerUser(Jwt jwt);
+
+    record RegistrationResult(UserResponse user, boolean created) {
+    }
 
 }

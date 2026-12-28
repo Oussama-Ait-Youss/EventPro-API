@@ -5,17 +5,22 @@ import com.eventpro.api.dto.user.UserUpdateRequest;
 import com.eventpro.api.exception.EmailAlreadyExistsException;
 import com.eventpro.api.mapper.UserMapper;
 import com.eventpro.api.model.Client;
+import com.eventpro.api.model.Organizer;
 import com.eventpro.api.model.User;
+import com.eventpro.api.model.enums.UserType;
 import com.eventpro.api.repository.UserRepository;
+import com.eventpro.api.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -108,5 +113,112 @@ class UserServiceImplTest {
         );
 
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+    }
+
+    @Test
+    void shouldRegisterClientFromJwtClaims() {
+        Jwt jwt = registrationToken("keycloak-client", "client@example.com", "A Client", "CLIENT");
+        UserResponse response = new UserResponse();
+        when(userRepository.findByKeycloakId("keycloak-client")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase("client@example.com")).thenReturn(Optional.empty());
+        when(userRepository.saveAndFlush(any(Client.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(userMapper.toResponse(any(Client.class))).thenReturn(response);
+
+        UserService.RegistrationResult result = userService.registerUser(jwt);
+
+        assertTrue(result.created());
+        assertSame(response, result.user());
+        var savedUser = org.mockito.ArgumentCaptor.forClass(User.class);
+        verify(userRepository).saveAndFlush(savedUser.capture());
+        assertInstanceOf(Client.class, savedUser.getValue());
+        assertEquals("A Client", savedUser.getValue().getName());
+        assertEquals("client@example.com", savedUser.getValue().getEmail());
+        assertEquals("keycloak-client", savedUser.getValue().getKeycloakId());
+        assertEquals(UserType.CLIENT, savedUser.getValue().getRole());
+        assertTrue(savedUser.getValue().isActive());
+    }
+
+    @Test
+    void shouldRegisterOrganizerFromJwtClaims() {
+        Jwt jwt = registrationToken("keycloak-organizer", "organizer@example.com", "An Organizer", "ORGANISATEUR");
+        when(userRepository.findByKeycloakId("keycloak-organizer")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase("organizer@example.com")).thenReturn(Optional.empty());
+        when(userRepository.saveAndFlush(any(Organizer.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(userMapper.toResponse(any(Organizer.class))).thenReturn(new UserResponse());
+
+        UserService.RegistrationResult result = userService.registerUser(jwt);
+
+        assertTrue(result.created());
+        var savedUser = org.mockito.ArgumentCaptor.forClass(User.class);
+        verify(userRepository).saveAndFlush(savedUser.capture());
+        assertInstanceOf(Organizer.class, savedUser.getValue());
+        assertEquals(UserType.ORGANISATEUR, savedUser.getValue().getRole());
+    }
+
+    @Test
+    void shouldReturnExistingUserWithoutCreatingDuplicate() {
+        Client existingUser = new Client();
+        existingUser.setKeycloakId("keycloak-client");
+        when(userRepository.findByKeycloakId("keycloak-client")).thenReturn(Optional.of(existingUser));
+        when(userMapper.toResponse(existingUser)).thenReturn(new UserResponse());
+
+        UserService.RegistrationResult result = userService.registerUser(
+                registrationToken("keycloak-client", "client@example.com", "A Client", "CLIENT")
+        );
+
+        assertFalse(result.created());
+        verify(userRepository, never()).saveAndFlush(any(User.class));
+        verify(userRepository, never()).findByEmailIgnoreCase(anyString());
+    }
+
+    @Test
+    void shouldRejectEmailOwnedByDifferentKeycloakAccount() {
+        Client existingUser = new Client();
+        existingUser.setKeycloakId("another-keycloak-account");
+        when(userRepository.findByKeycloakId("keycloak-client")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase("client@example.com")).thenReturn(Optional.of(existingUser));
+
+        assertThrows(
+                EmailAlreadyExistsException.class,
+                () -> userService.registerUser(
+                        registrationToken("keycloak-client", "client@example.com", "A Client", "CLIENT")
+                )
+        );
+        verify(userRepository, never()).saveAndFlush(any(User.class));
+    }
+
+    @Test
+    void shouldRejectAdminAndUnsupportedTokenRoles() {
+        ResponseStatusException adminException = assertThrows(
+                ResponseStatusException.class,
+                () -> userService.registerUser(
+                        registrationToken("admin-id", "admin@example.com", "An Admin", "ADMIN")
+                )
+        );
+        assertEquals(HttpStatus.FORBIDDEN, adminException.getStatusCode());
+
+        Jwt unsupportedRole = Jwt.withTokenValue("token")
+                .header("alg", "none")
+                .subject("other-id")
+                .claim("realm_access", Map.of("roles", List.of("default-role")))
+                .build();
+        ResponseStatusException unsupportedException = assertThrows(
+                ResponseStatusException.class,
+                () -> userService.registerUser(unsupportedRole)
+        );
+        assertEquals(HttpStatus.FORBIDDEN, unsupportedException.getStatusCode());
+        verifyNoInteractions(userRepository);
+    }
+
+    private Jwt registrationToken(String subject, String email, String name, String role) {
+        return Jwt.withTokenValue("token")
+                .header("alg", "none")
+                .subject(subject)
+                .claim("email", email)
+                .claim("name", name)
+                .claim("realm_access", Map.of("roles", List.of(role)))
+                .build();
     }
 }

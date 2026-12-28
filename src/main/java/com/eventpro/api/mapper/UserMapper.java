@@ -4,48 +4,9 @@ import com.eventpro.api.dto.user.*;
 import com.eventpro.api.model.*;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
 
 @Mapper(componentModel = "spring")
 public interface UserMapper {
-
-    // =========================================
-    // REQUEST -> ENTITY
-    // =========================================
-
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "keycloakId", ignore = true)
-    @Mapping(target = "active", constant = "true")
-    @Mapping(target = "role", source = "userType")
-    @Mapping(target = "reservationList", ignore = true)
-    Client toClient(UserRegistrationRequest request);
-
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "keycloakId", ignore = true)
-    @Mapping(target = "active", constant = "true")
-    @Mapping(target = "role", source = "userType")
-    @Mapping(target = "eventList", ignore = true)
-    Organizer toOrganizer(UserRegistrationRequest request);
-
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "keycloakId", ignore = true)
-    @Mapping(target = "active", constant = "true")
-    @Mapping(target = "role", source = "userType")
-    Admin toAdmin(UserRegistrationRequest request);
-
-    // =========================================
-    // UPDATE EXISTING USER
-    // =========================================
-
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "keycloakId", ignore = true)
-    @Mapping(target = "active", ignore = true)
-    @Mapping(target = "role", source = "userType")
-    void updateUser(
-            UserRegistrationRequest request,
-            @MappingTarget User user
-    );
-
 
     // =========================================
     // ENTITY -> ROLE-SPECIFIC RESPONSE
@@ -85,23 +46,5 @@ public interface UserMapper {
         throw new IllegalArgumentException(
                 "Unsupported user type: " + user.getClass().getName()
         );
-    }
-
-
-    // =========================================
-    // SELECT ENTITY BASED ON REQUESTED ROLE
-    // =========================================
-
-    default User toNewUser(UserRegistrationRequest request) {
-
-        if (request == null || request.getUserType() == null) {
-            throw new IllegalArgumentException("User type is required");
-        }
-
-        return switch (request.getUserType()) {
-            case ADMIN -> toAdmin(request);
-            case CLIENT -> toClient(request);
-            case ORGANISATEUR -> toOrganizer(request);
-        };
     }
 }

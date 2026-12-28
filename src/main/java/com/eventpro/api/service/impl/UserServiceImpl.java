@@ -1,7 +1,6 @@
 package com.eventpro.api.service.impl;
 
 import com.eventpro.api.aop.annotation.Auditable;
-import com.eventpro.api.dto.user.UserRegistrationRequest;
 import com.eventpro.api.dto.user.UserResponse;
 import com.eventpro.api.dto.user.UserUpdateRequest;
 import com.eventpro.api.exception.EmailAlreadyExistsException;
@@ -10,16 +9,17 @@ import com.eventpro.api.mapper.UserMapper;
 import com.eventpro.api.model.*;
 import com.eventpro.api.model.enums.UserType;
 import com.eventpro.api.repository.UserRepository;
-import com.eventpro.api.service.KeycloakAdminService;
 import com.eventpro.api.service.UserService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.hibernate.sql.ast.tree.expression.Over;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 
 @Service
@@ -29,7 +29,6 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final UserMapper userMapper;
-    private final KeycloakAdminService keycloakAdminService;
 
 
 
@@ -98,60 +97,72 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public UserResponse registerUser(UserRegistrationRequest request) {
+    public RegistrationResult registerUser(Jwt jwt) {
+        if (jwt == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required.");
+        }
 
-        // 1. Only CLIENT and ORGANISATEUR can register publicly.
-        UserType userType = request.getUserType();
+        UserType userType = extractRegistrationRole(jwt);
+        String keycloakId = requiredClaim(jwt.getSubject());
+        String email = requiredClaim(jwt.getClaimAsString("email"));
+        String name = requiredClaim(jwt.getClaimAsString("name"));
 
-        if (userType != UserType.CLIENT
-                && userType != UserType.ORGANISATEUR) {
+        var existingByKeycloakId = userRepository.findByKeycloakId(keycloakId);
+        if (existingByKeycloakId.isPresent()) {
+            return new RegistrationResult(userMapper.toResponse(existingByKeycloakId.get()), false);
+        }
+
+        var existingByEmail = userRepository.findByEmailIgnoreCase(email);
+        if (existingByEmail.isPresent()) {
+            throw new EmailAlreadyExistsException("Email already exists for another account.");
+        }
+
+        User user = switch (userType) {
+            case CLIENT -> new Client();
+            case ORGANISATEUR -> new Organizer();
+            case ADMIN -> throw new IllegalStateException("Admin registration is not supported.");
+        };
+        user.setName(name);
+        user.setEmail(email);
+        user.setKeycloakId(keycloakId);
+        user.setRole(userType);
+        user.setActive(true);
+
+        User savedUser = userRepository.saveAndFlush(user);
+        return new RegistrationResult(userMapper.toResponse(savedUser), true);
+    }
+
+    private UserType extractRegistrationRole(Jwt jwt) {
+        Object realmAccessClaim = jwt.getClaim("realm_access");
+        if (realmAccessClaim instanceof Map<?, ?> realmAccess
+                && realmAccess.get("roles") instanceof Collection<?> roles) {
+            if (roles.contains(UserType.ADMIN.name())) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Administrators cannot use public registration."
+                );
+            }
+            if (roles.contains(UserType.CLIENT.name())) {
+                return UserType.CLIENT;
+            }
+            if (roles.contains(UserType.ORGANISATEUR.name())) {
+                return UserType.ORGANISATEUR;
+            }
+        }
+
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "The authenticated account does not have a supported registration role."
+        );
+    }
+
+    private String requiredClaim(String claim) {
+        if (claim == null || claim.isBlank()) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Public registration only supports CLIENT and ORGANISATEUR."
+                    HttpStatus.FORBIDDEN,
+                    "A required user claim is missing from the access token."
             );
         }
-
-        // 2. Check duplicate email.
-        String email = request.getEmail().trim();
-
-        if (userRepository.existsByEmailIgnoreCase(email)) {
-            throw new EmailAlreadyExistsException("Email already exists");
-        }
-
-        // 3. Create account in Keycloak.
-        String keycloakId = keycloakAdminService.createUser(
-                request.getName().trim(),
-                email,
-                request.getPassword(),
-                userType
-        );
-
-        try {
-            // 4. Map request to the correct entity subtype.
-            User user = userMapper.toNewUser(request);
-
-            user.setName(request.getName().trim());
-            user.setEmail(email);
-            user.setRole(userType);
-            user.setKeycloakId(keycloakId);
-            user.setActive(true);
-
-            // 5. Save application profile in PostgreSQL.
-            User savedUser = userRepository.saveAndFlush(user);
-
-            // 6. Return profile without password.
-            return userMapper.toResponse(savedUser);
-
-        } catch (RuntimeException exception) {
-
-            // 7. Compensating rollback in Keycloak.
-            try {
-                keycloakAdminService.deleteUser(keycloakId);
-            } catch (RuntimeException cleanupException) {
-                exception.addSuppressed(cleanupException);
-            }
-
-            throw exception;
-        }
+        return claim.trim();
     }
 }

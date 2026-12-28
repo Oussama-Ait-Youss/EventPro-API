@@ -105,7 +105,6 @@ public class SecurityConfig {
                         .requestMatchers("/api/refunds/*/approve", "/api/refunds/*/reject")
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/users/register").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/users/register").permitAll()
                         .requestMatchers("/api/users/**").hasRole("ADMIN")
                         .anyRequest().authenticated());
 

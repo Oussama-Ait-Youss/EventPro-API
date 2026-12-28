@@ -3,7 +3,6 @@ package com.eventpro.api.dto;
 import com.eventpro.api.dto.payment.PaymentCreateRequest;
 import com.eventpro.api.dto.reservation.ReservationCreateRequest;
 import com.eventpro.api.dto.reservation.ReservationLineRequest;
-import com.eventpro.api.dto.user.UserRegistrationRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -16,17 +15,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class DtoValidationTest {
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
-
-    @Test
-    void shouldRejectInvalidUserRegistration() {
-        UserRegistrationRequest request = new UserRegistrationRequest();
-        request.setName(" ");
-        request.setEmail("not-an-email");
-        Set<ConstraintViolation<UserRegistrationRequest>> violations = validator.validate(request);
-        assertThat(violations).isNotEmpty();
-        assertThat(violations).extracting(v -> v.getPropertyPath().toString())
-                .contains("name", "email", "userType");
-    }
 
     @Test
     void shouldRejectMissingReservationFieldsAndEmptyLines() {

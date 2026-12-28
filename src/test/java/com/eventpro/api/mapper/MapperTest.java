@@ -8,7 +8,6 @@ import com.eventpro.api.dto.reservation.ReservationResponse;
 import com.eventpro.api.dto.promotion.PromotionCreateRequest;
 import com.eventpro.api.dto.promotion.PromotionResponse;
 import com.eventpro.api.dto.promotion.PromotionUpdateRequest;
-import com.eventpro.api.dto.user.UserRegistrationRequest;
 import com.eventpro.api.model.*;
 import com.eventpro.api.model.enums.*;
 import org.junit.jupiter.api.Test;
@@ -18,7 +17,6 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class MapperTest {
     private final EventMapper eventMapper = Mappers.getMapper(EventMapper.class);
@@ -123,26 +121,20 @@ class MapperTest {
     }
 
     @Test
-    void shouldMapEachUserSubtypeInResponses() {
-        UserRegistrationRequest request = new UserRegistrationRequest();
-        request.setName("Test"); request.setEmail("test@example.com");
-        request.setUserType(UserType.CLIENT);
-        Client client = userMapper.toClient(request);
-        assertThat(client.isActive()).isTrue();
-        assertThat(client.getRole()).isEqualTo(UserType.CLIENT);
+    void shouldMapEachUserSubtypeToItsResponse() {
+        Client client = new Client();
+        client.setRole(UserType.CLIENT);
+        Organizer organizer = new Organizer();
+        organizer.setRole(UserType.ORGANISATEUR);
+        Admin admin = new Admin();
+        admin.setRole(UserType.ADMIN);
 
-        request.setUserType(UserType.ORGANISATEUR);
-        Organizer organizer = userMapper.toOrganizer(request);
-        assertThat(organizer.isActive()).isTrue();
-        assertThat(userMapper.toResponse(organizer)).isInstanceOf(com.eventpro.api.dto.user.OrganizerResponse.class);
-        assertThat(userMapper.toResponse(client)).isInstanceOf(com.eventpro.api.dto.user.ClientResponse.class);
+        assertThat(userMapper.toResponse(client))
+                .isInstanceOf(com.eventpro.api.dto.user.ClientResponse.class);
+        assertThat(userMapper.toResponse(organizer))
+                .isInstanceOf(com.eventpro.api.dto.user.OrganizerResponse.class);
+        assertThat(userMapper.toResponse(admin))
+                .isInstanceOf(com.eventpro.api.dto.user.AdminResponse.class);
         assertThat(userMapper.toResponse(null)).isNull();
-
-        assertThat(userMapper.toNewUser(request)).isInstanceOf(Organizer.class);
-        request.setUserType(UserType.ADMIN);
-        assertThat(userMapper.toNewUser(request)).isInstanceOf(Admin.class);
-        assertThatThrownBy(() -> userMapper.toNewUser(null))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("User type is required");
     }
 }

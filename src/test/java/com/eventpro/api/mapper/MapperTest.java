@@ -131,7 +131,7 @@ class MapperTest {
         assertThat(client.isActive()).isTrue();
         assertThat(client.getRole()).isEqualTo(UserType.CLIENT);
 
-        request.setUserType(UserType.ORGANIZER);
+        request.setUserType(UserType.ORGANISATEUR);
         Organizer organizer = userMapper.toOrganizer(request);
         assertThat(organizer.isActive()).isTrue();
         assertThat(userMapper.toResponse(organizer)).isInstanceOf(com.eventpro.api.dto.user.OrganizerResponse.class);
@@ -141,8 +141,6 @@ class MapperTest {
         assertThat(userMapper.toNewUser(request)).isInstanceOf(Organizer.class);
         request.setUserType(UserType.ADMIN);
         assertThat(userMapper.toNewUser(request)).isInstanceOf(Admin.class);
-        request.setUserType(UserType.CONTROL_AGENT);
-        assertThat(userMapper.toNewUser(request)).isInstanceOf(AgentConrol.class);
         assertThatThrownBy(() -> userMapper.toNewUser(null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("User type is required");

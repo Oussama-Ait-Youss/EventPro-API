@@ -1,5 +1,6 @@
 package com.eventpro.api.service;
 
+import com.eventpro.api.dto.user.UserRegistrationRequest;
 import com.eventpro.api.dto.user.UserResponse;
 import com.eventpro.api.dto.user.UserUpdateRequest;
 
@@ -10,4 +11,6 @@ public interface UserService {
     UserResponse updateUser(Long userId, UserUpdateRequest request);
     UserResponse deleteUser(Long userId);
     UserResponse restoreUser(Long userId);
+    UserResponse registerUser(UserRegistrationRequest request);
+
 }

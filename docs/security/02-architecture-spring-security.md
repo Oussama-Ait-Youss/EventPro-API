@@ -35,10 +35,9 @@ GrantedAuthority représente un droit. Par convention hasRole("ADMIN") recherche
 |---|---|
 | ADMIN | ROLE_ADMIN |
 | ORGANISATEUR | ROLE_ORGANISATEUR |
-| AGENT_CONTROLE | ROLE_AGENT_CONTROLE |
 | CLIENT | ROLE_CLIENT |
 
-Si les enums métier sont en anglais (ORGANIZER, AGENT_CONTROL), effectuer un mapping explicite vers ces noms de sécurité. Les rôles ne remplacent pas le contrôle du propriétaire des réservations.
+Les rôles ne remplacent pas le contrôle du propriétaire des réservations.
 
 ### 2.4 Ancienne et nouvelle configuration
 WebSecurityConfigurerAdapter était une classe à étendre et à surcharger. Dépréciée en 5.7, supprimée en 6. La configuration moderne utilise des beans et le DSL lambda, sans héritage.

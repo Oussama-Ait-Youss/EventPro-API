@@ -55,9 +55,8 @@ Les versions ci-dessous sont celles **demandées par le cahier des charges**, pa
 | Rôle | Responsabilités prévues |
 | --- | --- |
 | **ADMIN** | Consulter les utilisateurs, gérer les promotions générales, superviser les réservations et les annulations exceptionnelles. |
-| **ORGANIZER** | Créer, modifier, publier ou annuler ses événements ; gérer les catégories et prix ; suivre les ventes. |
+| **ORGANISATEUR** | Créer, modifier, publier ou annuler ses événements ; gérer les catégories et prix ; suivre les ventes. |
 | **CLIENT** | Consulter les événements, réserver, payer, récupérer ses billets et demander un remboursement. |
-| **AGENT** | Vérifier les billets, empêcher les doubles entrées et enregistrer le passage. |
 
 ## Fonctionnalités et règles métier
 
@@ -200,6 +199,67 @@ mvn spring-boot:run
 ```
 
 Par défaut, Spring Boot utilise le port `8080`, sauf configuration contraire.
+
+## Keycloak
+
+EventPro uses Keycloak 26 as the OAuth2/OpenID Connect issuer. The API is a stateless bearer-token resource server and does not generate or refresh tokens.
+
+Start the local infrastructure:
+
+```bash
+docker compose --env-file .env -f docker-compose-dev.yaml up -d keycloak-db keycloak postgres
+```
+
+Keycloak configuration:
+
+- Realm: `eventpro-realm`
+- Local issuer: `http://localhost:8082/realms/eventpro-realm`
+- API audience: `eventpro-api`
+- Roles: `ADMIN`, `CLIENT`, `ORGANISATEUR`
+- Groups: `admins` -> `ADMIN`, `clients` -> `CLIENT`, `organisateurs` -> `ORGANISATEUR`
+
+Postman client:
+
+- Client ID: `eventpro-postman`
+- Flow: Authorization Code with PKCE S256
+- Public client: client authentication disabled
+- Implicit flow: disabled
+- Direct access grants: disabled
+- API client ID: `eventpro-api`
+
+Configure the access-token audience mapper for `eventpro-api`, and map the group or realm role to `realm_access.roles`. An access token must contain:
+
+```json
+{
+  "iss": "http://localhost:8082/realms/eventpro-realm",
+  "aud": ["eventpro-api"],
+  "sub": "keycloak-user-id",
+  "realm_access": { "roles": ["CLIENT"] }
+}
+```
+
+Environment variables:
+
+```properties
+KEYCLOAK_ISSUER_URI=http://localhost:8082/realms/eventpro-realm
+KEYCLOAK_JWK_SET_URI=http://localhost:8082/realms/eventpro-realm/protocol/openid-connect/certs
+KEYCLOAK_AUDIENCE=eventpro-api
+```
+
+Inside Docker, use `KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/eventpro-realm/protocol/openid-connect/certs` while keeping `KEYCLOAK_ISSUER_URI=http://localhost:8082/realms/eventpro-realm` so issuer validation matches the token.
+
+Run Maven:
+
+```bash
+./mvnw clean test
+./mvnw clean package -DskipTests
+```
+
+Call a protected endpoint:
+
+```bash
+curl -H "Authorization: Bearer <access-token>" http://localhost:8081/api/users
+```
 
 ## Exemple de réservation
 

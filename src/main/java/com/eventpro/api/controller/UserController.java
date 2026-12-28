@@ -1,6 +1,7 @@
 package com.eventpro.api.controller;
 
 
+import com.eventpro.api.dto.user.UserRegistrationRequest;
 import com.eventpro.api.dto.user.UserResponse;
 import com.eventpro.api.dto.user.UserUpdateRequest;
 import com.eventpro.api.service.UserService;
@@ -47,5 +48,16 @@ public class UserController {
     @PatchMapping("/{userId}")
     public ResponseEntity<UserResponse> restoreUser( @PathVariable Long userId){
         return ResponseEntity.ok(userService.restoreUser(userId));
+    }
+
+    @PostMapping("/register")
+    public ResponseEntity<UserResponse> registerUser(
+            @Valid @RequestBody UserRegistrationRequest request) {
+
+        UserResponse response = userService.registerUser(request);
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(response);
     }
 }

@@ -24,8 +24,7 @@ Attendus : 200, 401 avec WWW-Authenticate, 200, 401, 401, 403, 200, preflight ac
 - T07 : CLIENT — POST /api/v1/events → 403
 - T08 : CLIENT — POST /api/v1/reservations → 201
 - T09 : ORGANISATEUR — POST /api/v1/reservations → 403
-- T10 : AGENT_CONTROLE — POST /api/v1/check-in → 200
-- T11 : CLIENT — POST /api/v1/check-in → 403
+- T10 : CLIENT — POST /api/v1/check-in → 403
 - T12 : ADMIN — GET /api/v1/admin/dashboard → 200
 - T13 : ORGANISATEUR — GET /api/v1/admin/dashboard → 403
 

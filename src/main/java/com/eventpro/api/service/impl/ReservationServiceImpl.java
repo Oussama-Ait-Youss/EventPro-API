@@ -120,7 +120,7 @@ public class ReservationServiceImpl implements ReservationService {
         boolean admin = authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
         if (authentication != null && authentication.isAuthenticated()
-                && !admin && !client.getEmail().equalsIgnoreCase(authentication.getName())) {
+                && !admin && !client.matchesIdentity(authentication.getName())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Cannot create a reservation for another client");
         }

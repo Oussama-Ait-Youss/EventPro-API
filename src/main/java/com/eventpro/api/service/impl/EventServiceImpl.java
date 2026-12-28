@@ -72,7 +72,7 @@ public class EventServiceImpl implements EventService {
         boolean admin = authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
         if (authentication != null && authentication.isAuthenticated()
-                && !admin && !organizer.getEmail().equalsIgnoreCase(authentication.getName())) {
+                && !admin && !organizer.matchesIdentity(authentication.getName())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Cannot create an event for another organizer");
         }

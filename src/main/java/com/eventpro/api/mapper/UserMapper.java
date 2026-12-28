@@ -33,14 +33,6 @@ public interface UserMapper {
     @Mapping(target = "role", source = "userType")
     Admin toAdmin(UserRegistrationRequest request);
 
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "keycloakId", ignore = true)
-    @Mapping(target = "active", constant = "true")
-    @Mapping(target = "role", source = "userType")
-
-    AgentConrol toAgentControl(UserRegistrationRequest request);
-
-
     // =========================================
     // UPDATE EXISTING USER
     // =========================================
@@ -68,10 +60,6 @@ public interface UserMapper {
     @Mapping(target = "userType", source = "role")
     ClientResponse toClientResponse(Client user);
 
-    @Mapping(target = "userType", source = "role")
-    ControlAgentResponse toControlAgentResponse(AgentConrol user);
-
-
     // =========================================
     // SELECT RESPONSE BASED ON USER SUBTYPE
     // =========================================
@@ -94,10 +82,6 @@ public interface UserMapper {
             return toClientResponse(client);
         }
 
-        if (user instanceof AgentConrol agent) {
-            return toControlAgentResponse(agent);
-        }
-
         throw new IllegalArgumentException(
                 "Unsupported user type: " + user.getClass().getName()
         );
@@ -117,8 +101,7 @@ public interface UserMapper {
         return switch (request.getUserType()) {
             case ADMIN -> toAdmin(request);
             case CLIENT -> toClient(request);
-            case ORGANIZER -> toOrganizer(request);
-            case CONTROL_AGENT -> toAgentControl(request);
+            case ORGANISATEUR -> toOrganizer(request);
         };
     }
 }

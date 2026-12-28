@@ -35,7 +35,7 @@ class SecurityAuthorizationTest {
     @Test
     void organizerCanCreateEventButClientCannot() throws Exception {
         mockMvc.perform(post("/api/events/organizers/1")
-                        .with(user("organisateur").roles("ORGANIZER"))
+                        .with(user("organisateur").roles("ORGANISATEUR"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest());
@@ -58,7 +58,7 @@ class SecurityAuthorizationTest {
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(post("/api/clients/1/reservations")
-                        .with(user("organisateur").roles("ORGANIZER"))
+                        .with(user("organisateur").roles("ORGANISATEUR"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isForbidden());
@@ -72,13 +72,9 @@ class SecurityAuthorizationTest {
     }
 
     @Test
-    void controlAgentAndClientAccessCheckIsAuthenticatedAndRoleBased() throws Exception {
-        mockMvc.perform(patch("/api/clients/1/reservations/1/cancel")
-                        .with(user("agent").roles("CONTROL_AGENT")))
-                .andExpect(status().isForbidden());
-
+    void organizerCannotAccessAdminEndpoints() throws Exception {
         mockMvc.perform(get("/api/users")
-                        .with(user("organisateur").roles("ORGANIZER")))
+                        .with(user("organisateur").roles("ORGANISATEUR")))
                 .andExpect(status().isForbidden());
     }
 

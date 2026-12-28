@@ -1,13 +1,16 @@
 package com.eventpro.api.service.impl;
 
 import com.eventpro.api.aop.annotation.Auditable;
+import com.eventpro.api.dto.user.UserRegistrationRequest;
 import com.eventpro.api.dto.user.UserResponse;
 import com.eventpro.api.dto.user.UserUpdateRequest;
 import com.eventpro.api.exception.EmailAlreadyExistsException;
 import com.eventpro.api.exception.UserNotFoundException;
 import com.eventpro.api.mapper.UserMapper;
 import com.eventpro.api.model.*;
+import com.eventpro.api.model.enums.UserType;
 import com.eventpro.api.repository.UserRepository;
+import com.eventpro.api.service.KeycloakAdminService;
 import com.eventpro.api.service.UserService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +29,8 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final UserMapper userMapper;
+    private final KeycloakAdminService keycloakAdminService;
+
 
 
     @Override
@@ -89,5 +94,64 @@ public class UserServiceImpl implements UserService {
         User updatedUser = userRepository.save(user);
 
         return userMapper.toResponse(updatedUser);
+    }
+
+    @Override
+    @Transactional
+    public UserResponse registerUser(UserRegistrationRequest request) {
+
+        // 1. Only CLIENT and ORGANISATEUR can register publicly.
+        UserType userType = request.getUserType();
+
+        if (userType != UserType.CLIENT
+                && userType != UserType.ORGANISATEUR) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Public registration only supports CLIENT and ORGANISATEUR."
+            );
+        }
+
+        // 2. Check duplicate email.
+        String email = request.getEmail().trim();
+
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new EmailAlreadyExistsException("Email already exists");
+        }
+
+        // 3. Create account in Keycloak.
+        String keycloakId = keycloakAdminService.createUser(
+                request.getName().trim(),
+                email,
+                request.getPassword(),
+                userType
+        );
+
+        try {
+            // 4. Map request to the correct entity subtype.
+            User user = userMapper.toNewUser(request);
+
+            user.setName(request.getName().trim());
+            user.setEmail(email);
+            user.setRole(userType);
+            user.setKeycloakId(keycloakId);
+            user.setActive(true);
+
+            // 5. Save application profile in PostgreSQL.
+            User savedUser = userRepository.saveAndFlush(user);
+
+            // 6. Return profile without password.
+            return userMapper.toResponse(savedUser);
+
+        } catch (RuntimeException exception) {
+
+            // 7. Compensating rollback in Keycloak.
+            try {
+                keycloakAdminService.deleteUser(keycloakId);
+            } catch (RuntimeException cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
+
+            throw exception;
+        }
     }
 }
